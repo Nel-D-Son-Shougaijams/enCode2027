@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 import psutil
+from tqdm import tqdm
 
 ROOT = Path(__file__).resolve().parent
 TREND, INTEL = ROOT / "trend", ROOT / "influencer_intel"
@@ -44,6 +45,10 @@ def parse_dates(s):
 
 
 def chunks(files, mapping, size):
+    """Yield chunks, with a progress bar based on how far into the files we are."""
+    bar = tqdm(total=sum(f.stat().st_size for f in files), unit="B", unit_scale=True,
+               unit_divisor=1024, desc="Reading data")
+    rows = 0
     for f in files:
         header = pd.read_csv(f, nrows=0, encoding_errors="replace").columns
         names = {c: mapping.get(c.strip().lower(), c.strip().lower()) for c in header}
@@ -51,9 +56,17 @@ def chunks(files, mapping, size):
         if missing:
             raise SystemExit(f"{f.name} is missing {missing}. Its columns: {list(header)}. Use --map old=new")
         use = [c for c in header if names[c] in COLS]
-        for part in pd.read_csv(f, usecols=use, dtype=str, chunksize=size, on_bad_lines="skip",
-                                encoding_errors="replace"):
-            yield part.rename(columns=names)
+        with open(f, "rb") as handle:
+            done = 0
+            for part in pd.read_csv(handle, usecols=use, dtype=str, chunksize=size, on_bad_lines="skip",
+                                    encoding_errors="replace"):
+                rows += len(part)
+                bar.set_postfix_str(f"{rows:,} rows", refresh=False)
+                bar.update(handle.tell() - done)
+                done = handle.tell()
+                yield part.rename(columns=names)
+            bar.update(f.stat().st_size - done)
+    bar.close()
 
 
 def anonymise(df):
@@ -102,7 +115,7 @@ class Sample:
 def read_all(a, files):
     creators = Sample("user_id", a.creator_rows)
     posts = Sample("post_id", a.topic_rows)
-    weeks, total, started = Counter(), 0, time.time()
+    weeks, total = Counter(), 0
     for df in chunks(files, a.mapping, a.chunk_rows):
         df = df.dropna(subset=["post_id", "user_id"])
         date = parse_dates(df.date)
@@ -115,8 +128,6 @@ def read_all(a, files):
         creators.add(df)
         posts.add(df[df.caption.str.strip() != ""])
         total += len(df)
-        print(f"\rRead {total:,} posts ({(time.time() - started) / 60:.0f} min)", end="", flush=True)
-    print()
     if not total:
         raise SystemExit("No usable posts found.")
     WORK.mkdir(parents=True, exist_ok=True)

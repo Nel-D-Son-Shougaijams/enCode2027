@@ -11,11 +11,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import psutil
+from tqdm import tqdm
 
 import train_large as big
 
@@ -23,6 +25,19 @@ ROOT = Path(__file__).resolve().parent
 TREND, INTEL, AUDIT = ROOT / "trend", ROOT / "influencer_intel", ROOT / "CampaignAuditor" / "anomaly_detection"
 OUT = ROOT / "outputs"
 LOGS, REPORTS = OUT / "logs", OUT / "evaluation"
+STEPS = {"trend": 3, "intel": 3, "anomaly": 3}
+running, finished = set(), {}
+bar = None
+
+
+def show():
+    bar.set_postfix_str("running: " + ", ".join(sorted(running)) if running else "", refresh=False)
+    bar.refresh()
+
+
+def tick(stop):
+    while not stop.wait(1):     # keep the clock moving during long steps
+        show()
 
 
 def find_gpu():
@@ -50,15 +65,20 @@ def run(log, env, cwd, script, *args):
     if not script.exists():
         raise RuntimeError(f"Missing file: {script}")
     started = time.time()
-    print(f"  start  {script.parent.name}/{script.name}", flush=True)
+    label = f"{script.parent.name}/{script.name}"
+    running.add(label)
+    show()
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"\n=== {script.name} ===\n")
         f.flush()
         code = subprocess.call([sys.executable, str(script), *map(str, args)], cwd=cwd, env=env,
                                stdout=f, stderr=subprocess.STDOUT)
+    running.discard(label)
     if code:
         raise RuntimeError(f"{script.name} failed, see {log}")
-    print(f"  done   {script.parent.name}/{script.name} ({(time.time() - started) / 60:.1f} min)", flush=True)
+    finished[log.stem] = finished.get(log.stem, 0) + 1
+    bar.update(1)
+    bar.write(f"  done  {label} ({(time.time() - started) / 60:.1f} min)")
 
 
 def trend(tmp, log, env, gpu):
@@ -141,12 +161,21 @@ def main():
             pipeline(tmp, log, env, gpu)
             return name, "ok"
         except (RuntimeError, OSError) as e:
-            print(f"  FAILED {name}: {e}", flush=True)
+            bar.write(f"  FAILED {name}: {e}")
+            bar.update(STEPS[name] - finished.get(name, 0))   # its remaining steps are skipped
             return name, f"FAILED: {e}"
 
+    global bar
+    bar = tqdm(total=sum(STEPS.values()), desc="Training", dynamic_ncols=True,
+               bar_format="{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt} steps [{elapsed}] {postfix}")
+    stop = threading.Event()
+    threading.Thread(target=tick, args=(stop,), daemon=True).start()
     with ThreadPoolExecutor(jobs) as pool:
         results = list(pool.map(attempt, [("trend", trend), ("intel", intel), ("anomaly", anomaly)]))
 
+    stop.set()
+    show()
+    bar.close()
     print(f"\nFinished in {(time.time() - started) / 60:.1f} min")
     for name, result in results:
         print(f"  {name:8s} {result}")
