@@ -14,8 +14,6 @@ End-to-end creator campaign planning from post data:
 
 ```text
 python -m pip install -r requirements.txt
-python pipeline/train_all.py --input path/to/posts.csv --brief path/to/brief.json
-python pipeline/infer_all.py --input path/to/posts.csv --brief path/to/brief.json
 python main.py
 ```
 
