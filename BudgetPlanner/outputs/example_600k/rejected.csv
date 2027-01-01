@@ -1,0 +1,4 @@
+﻿user_id,eligible,reason
+creator_07,False,Content fit 23 is below 30; Avoid-topic risk 60 exceeds 40
+creator_11,False,Anomaly assessment 'Highly suspicious'. Invented example flag
+creator_12,True,"Eligible but not chosen: 3,804.8 value per ₹1,000 did not fit the best combination"

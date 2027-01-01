@@ -1,0 +1,39 @@
+{
+  "campaign_description": "Launching a gaming laptop for students and gamers",
+  "desired_topics": [
+    {
+      "name": "Gaming",
+      "description": "video games, esports, game streaming"
+    },
+    {
+      "name": "Technology",
+      "description": "gadgets, computer hardware, reviews"
+    },
+    {
+      "name": "Computers",
+      "description": "laptops, PCs, processors, graphics cards"
+    },
+    {
+      "name": "Productivity",
+      "description": "studying, organisation, work setup"
+    }
+  ],
+  "desired_keywords": [
+    "gaming laptop"
+  ],
+  "avoid_topics": [
+    {
+      "name": "Gambling",
+      "description": "betting, casino, poker for money"
+    },
+    {
+      "name": "Political controversy",
+      "description": "elections, political parties, government disputes"
+    },
+    {
+      "name": "Adult content",
+      "description": "sexually explicit material"
+    }
+  ],
+  "audience": "Students and gamers"
+}

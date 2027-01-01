@@ -1,0 +1,232 @@
+{
+  "total_budget": 1000000,
+  "allocated": 1000000,
+  "remaining": 0,
+  "selected_creators": 7,
+  "total_posts": 14,
+  "expected_performance": 2967677,
+  "all_low_scenario": 1780603,
+  "all_high_scenario": 4748280,
+  "range_note": "Sums of per-post bounds. NOT an 80% range for the campaign total.",
+  "constraint_checks": {
+    "within_budget": true,
+    "min_creators": true,
+    "max_large_creators": true,
+    "posts_per_creator": true,
+    "creator_share": true,
+    "unique_creators": true,
+    "required_included": true,
+    "excluded_absent": true
+  },
+  "high_uncertainty": [],
+  "creators": [
+    {
+      "user_id": "creator_12",
+      "username": "creator_12",
+      "followers": 2500000,
+      "posts": 1,
+      "cost_per_post": 300000,
+      "allocation": 300000,
+      "predicted_performance": 1803666,
+      "lower_estimate": 1082199,
+      "upper_estimate": 2885865,
+      "content_fit_score": 40.0,
+      "credibility": "Normal",
+      "trend_alignment": 0.10934502603453007,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 1,803,666 per post (Influencer Intel; range 1,082,199-2,885,865) at ₹300,000; 3,804.8 value per ₹1,000. Content fit 40.0, credibility 'Normal'. Trend alignment +0.11. 1 post(s): more was stopped by the per-creator spending cap."
+    },
+    {
+      "user_id": "creator_09",
+      "username": "creator_09",
+      "followers": 300000,
+      "posts": 2,
+      "cost_per_post": 120000,
+      "allocation": 240000,
+      "predicted_performance": 387288,
+      "lower_estimate": 232373,
+      "upper_estimate": 619661,
+      "content_fit_score": 39.0,
+      "credibility": "Normal",
+      "trend_alignment": 0.30926505802173515,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 209,345 per post (Influencer Intel; range 125,607-334,952) at ₹120,000; 1,212.1 value per ₹1,000. Content fit 39.0, credibility 'Normal'. Trend alignment +0.31. 2 post(s): more was stopped by the per-creator spending cap."
+    },
+    {
+      "user_id": "creator_10",
+      "username": "creator_10",
+      "followers": 700000,
+      "posts": 2,
+      "cost_per_post": 120000,
+      "allocation": 240000,
+      "predicted_performance": 496092,
+      "lower_estimate": 297654,
+      "upper_estimate": 793746,
+      "content_fit_score": 34.0,
+      "credibility": "Normal",
+      "trend_alignment": 0.037677746580925625,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 268,158 per post (Influencer Intel; range 160,894-429,052) at ₹120,000; 1,295.4 value per ₹1,000. Content fit 34.0, credibility 'Normal'. Trend alignment +0.04. 2 post(s): more was stopped by the per-creator spending cap."
+    },
+    {
+      "user_id": "creator_06",
+      "username": "creator_06",
+      "followers": 60000,
+      "posts": 2,
+      "cost_per_post": 40000,
+      "allocation": 80000,
+      "predicted_performance": 89394,
+      "lower_estimate": 53635,
+      "upper_estimate": 143029,
+      "content_fit_score": 54.0,
+      "credibility": "Normal",
+      "trend_alignment": 0.037677746580925625,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 48,321 per post (Influencer Intel; range 28,992-77,313) at ₹40,000; 893.1 value per ₹1,000. Content fit 54.0, credibility 'Normal'. Trend alignment +0.04. 2 post(s): more was stopped by a better use of the remaining budget elsewhere (or not enough budget left)."
+    },
+    {
+      "user_id": "creator_08",
+      "username": "creator_08",
+      "followers": 180000,
+      "posts": 2,
+      "cost_per_post": 40000,
+      "allocation": 80000,
+      "predicted_performance": 110260,
+      "lower_estimate": 66156,
+      "upper_estimate": 176416,
+      "content_fit_score": 54.0,
+      "credibility": "Normal",
+      "trend_alignment": 0.10934502603453007,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 59,600 per post (Influencer Intel; range 35,760-95,360) at ₹40,000; 1,078.1 value per ₹1,000. Content fit 54.0, credibility 'Normal'. Trend alignment +0.11. 2 post(s): more was stopped by a better use of the remaining budget elsewhere (or not enough budget left)."
+    },
+    {
+      "user_id": "creator_05",
+      "username": "creator_05",
+      "followers": 35000,
+      "posts": 3,
+      "cost_per_post": 12000,
+      "allocation": 36000,
+      "predicted_performance": 56143,
+      "lower_estimate": 33686,
+      "upper_estimate": 89829,
+      "content_fit_score": 94.0,
+      "credibility": "Normal",
+      "trend_alignment": 0.30926505802173515,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 22,017 per post (Influencer Intel; range 13,210-35,227) at ₹12,000; 1,686.7 value per ₹1,000. Content fit 94.0, credibility 'Normal'. Trend alignment +0.31. 3 post(s): more was stopped by the post limit."
+    },
+    {
+      "user_id": "creator_03",
+      "username": "creator_03",
+      "followers": 15000,
+      "posts": 2,
+      "cost_per_post": 12000,
+      "allocation": 24000,
+      "predicted_performance": 24834,
+      "lower_estimate": 14900,
+      "upper_estimate": 39734,
+      "content_fit_score": 55.0,
+      "credibility": "Normal",
+      "trend_alignment": -0.16224228540627944,
+      "uncertainty": 1.0,
+      "rationale": "Predicted 13,424 per post (Influencer Intel; range 8,054-21,478) at ₹12,000; 729.5 value per ₹1,000. Content fit 55.0, credibility 'Normal'. Trend alignment -0.16. 2 post(s): more was stopped by a better use of the remaining budget elsewhere (or not enough budget left)."
+    }
+  ],
+  "rejected": [
+    {
+      "user_id": "creator_01",
+      "eligible": true,
+      "reason": "Eligible but not chosen: 532.5 value per ₹1,000 did not fit the best combination"
+    },
+    {
+      "user_id": "creator_02",
+      "eligible": true,
+      "reason": "Eligible but not chosen: 783.0 value per ₹1,000 did not fit the best combination"
+    },
+    {
+      "user_id": "creator_04",
+      "eligible": true,
+      "reason": "Eligible but not chosen: 434.6 value per ₹1,000 did not fit the best combination"
+    },
+    {
+      "user_id": "creator_07",
+      "eligible": false,
+      "reason": "Content fit 23 is below 30; Avoid-topic risk 60 exceeds 40"
+    },
+    {
+      "user_id": "creator_11",
+      "eligible": false,
+      "reason": "Anomaly assessment 'Highly suspicious'. Invented example flag"
+    }
+  ],
+  "settings": {
+    "rate_card": [
+      [
+        0,
+        5000
+      ],
+      [
+        10000,
+        12000
+      ],
+      [
+        50000,
+        40000
+      ],
+      [
+        250000,
+        120000
+      ],
+      [
+        1000000,
+        300000
+      ]
+    ],
+    "budget": 1000000,
+    "min_creators": 4,
+    "large_followers": 1000000,
+    "max_large": 2,
+    "max_posts": 3,
+    "max_creator_share": 0.35,
+    "exclude_creators": [],
+    "require_creators": [],
+    "min_content_fit": 30,
+    "max_avoid_risk": 40,
+    "exclude_assessments": [
+      "Highly suspicious"
+    ],
+    "diminishing": [
+      1.0,
+      0.85,
+      0.7
+    ],
+    "risk_aversion": 0.25,
+    "fit_weight": 0.5,
+    "credibility": {
+      "Normal": 1.0,
+      "Needs review": 0.6,
+      "Highly suspicious": 0.3,
+      "Not enough data": 0.8
+    },
+    "avoid_weight": 0.5,
+    "trend_weight": 0.2,
+    "priority_weight": 0.2,
+    "use": {
+      "intel": true,
+      "trend": true,
+      "auditor": true
+    }
+  },
+  "trend_scout_used": true,
+  "possible_improvements": [
+    {
+      "change": "no 35%-style creator cap",
+      "value_gain_pct": 58.05
+    },
+    {
+      "change": "10% more budget",
+      "value_gain_pct": 3.55
+    }
+  ]
+}

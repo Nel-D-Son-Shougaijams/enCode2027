@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spend It Right</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f6f5fb;--sheet:#fff;--ink:#1d1538;--soft:#625b7c;--line:#dcd8ea;--act:#4f32d9;--warn:#8a5a00;--warnbg:#fff1c9;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#130e24;--sheet:#1c1533;--ink:#f0edfb;--soft:#ada6c8;--line:#372d57;--act:#a996ff;--warn:#ffd676;--warnbg:#3a2d0c;--bad:#ff9d95}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+h1,h2,h3,.big{font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.15;margin:0}
+main{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);min-height:100vh}
+aside{border-right:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:16px;height:100vh;position:sticky;top:0}
+section{padding:32px;max-width:920px;width:100%}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:80px}
+.me{align-self:flex-end;background:var(--act);color:var(--sheet);padding:8px 14px;border-radius:14px 14px 2px 14px;max-width:90%}
+.it{white-space:pre-wrap;overflow-wrap:anywhere}.it.err{color:var(--bad)}
+textarea,input,select{font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%}
+textarea{resize:none}
+button,.file{font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--act);background:var(--act);color:var(--sheet);border-radius:8px;padding:9px 16px}
+.quiet{background:none;color:var(--act)}button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.file{display:block;text-align:center;background:none;color:var(--act);border-style:dashed}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-weight:400;font-size:14px;padding:4px 10px}
+summary{cursor:pointer;font-weight:700;padding:6px 0}label{font-size:14px;color:var(--soft);display:block;margin-top:8px}
+.big{font-size:clamp(2.2rem,5vw,3.4rem)}.soft{color:var(--soft)}
+.sim{display:inline-block;background:var(--warnbg);color:var(--warn);padding:4px 10px;border-radius:6px;font-size:14px}
+#bar{display:flex;height:44px;margin:20px 0 6px;background:var(--line);border-radius:8px;overflow:hidden}
+#bar button{border:0;border-right:2px solid var(--bg);border-radius:0;padding:0;background:var(--act);min-width:0;overflow:hidden;font-size:13px}
+#bar button:nth-child(even){opacity:.72}
+.block{margin-top:32px}.block h3{font-size:1.25rem;margin-bottom:8px}
+details.row{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:6px 16px;margin-bottom:8px}
+details.row summary{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
+li{margin:4px 0}.line{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{color:var(--soft)}dd{margin:0}
+@media(max-width:800px){main{display:block}aside{height:auto;position:static;border:0;border-bottom:1px solid var(--line)}#log{max-height:45vh}section{padding:20px}}
+/* chat sizing and device layouts */
+main{grid-template-columns:clamp(360px,40vw,620px) minmax(0,1fr)}
+aside{height:100vh;height:100dvh;overflow-y:auto;padding:20px;gap:12px}
+aside>*{flex-shrink:0}
+#log{flex:1 0 320px;height:0;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:16px;font-size:17px}
+#log>*{flex-shrink:0}
+.it{align-self:flex-start;max-width:92%;background:var(--bg);padding:10px 14px;border-radius:14px 14px 14px 2px}
+.me{padding:10px 14px}
+textarea{font-size:17px;min-height:88px}
+.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.chips button{flex:0 0 auto}
+button,.file,select,input,summary{min-height:44px}
+.chips button{min-height:36px}#bar button{min-height:0}
+section{margin:0 auto;min-width:0}
+span,li,dd,p{overflow-wrap:anywhere}
+@media(max-width:900px){
+ main{display:block}
+ aside{position:static;height:auto;overflow:visible;border:0;border-bottom:1px solid var(--line);padding:16px}
+ #log{flex:none;height:60vh;height:60dvh;min-height:280px}
+ section{padding:20px 16px}
+}
+@media(max-width:480px){
+ .it,.me{max-width:100%}
+ .line{flex-direction:column;align-items:flex-start;gap:4px}
+ dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:8px}
+ #bar button{font-size:0}
+}
+</style>
+</head>
+<body>
+<main>
+<aside>
+ <h1>Spend It Right</h1>
+ <label class="file" for="file" tabindex="0">Upload posts CSV<input id="file" type="file" accept=".csv" hidden></label>
+ <div id="log" aria-live="polite"><div class="it">Tell me what you are launching, who it is for and your budget. Without a new upload, I use your last dataset.</div></div>
+ <div class="chips" id="chips"></div>
+ <form id="f"><textarea id="msg" rows="2" aria-label="Your message" placeholder="We are launching a sunscreen for college students with ₹10 lakh"></textarea><button style="width:100%;margin-top:6px">Send</button></form>
+ <details><summary>Advanced settings</summary>
+  <label for="mode">Hardware</label><select id="mode"><option value="auto">Choose automatically</option><option value="cpu">CPU</option><option value="gpu">GPU</option><option value="npu">NPU (falls back to CPU)</option></select>
+  <label for="model">Model</label><input id="model" value="qwen3:1.7b">
+  <label for="host">Ollama address</label><input id="host" value="http://127.0.0.1:11434">
+  <p><button id="save">Save settings</button>
+ </details>
+ <small class="soft" id="hw"></small>
+</aside>
+<section id="view"></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const rs=n=>'₹'+Number(n||0).toLocaleString('en-IN'), num=n=>Number(n||0).toLocaleString('en-IN');
+function el(tag,text,parent,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;if(parent)parent.append(e);return e}
+let busy=false;
+function lockUI(v){busy=v;document.querySelectorAll('button,#file').forEach(b=>b.disabled=v)}
+async function post(path,body){
+ if(busy)return false;lockUI(true);
+ const note=el('div','Working on it.',$('log'),'it soft');$('log').scrollTop=$('log').scrollHeight;let ok=false;
+ try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const reply=(await r.json()).reply||'The app refused that request.';ok=r.ok&&!reply.startsWith('Problem:');note.textContent=reply;note.className=ok?'it':'it err'}
+ catch(e){note.textContent='Cannot reach the app. Check that python main.py is still running.';note.className='it err'}
+ try{await refresh()}catch(e){}lockUI(false);$('log').scrollTop=$('log').scrollHeight;return ok}
+function send(text){if(busy||!text.trim())return;el('div',text,$('log'),'me');post('/chat',{message:text.trim()})}
+function block(title,parent){const d=el('div',null,parent,'block');el('h3',title,d);return d}
+
+async function refresh(){
+ const s=await (await fetch('/state')).json(), h=s.hardware, v=$('view'), p=s.plan, brief=s.brief;
+ $('hw').textContent=`${h.model} running on: ${h.using}. ${h.reason||''}`;
+ v.textContent='';$('chips').textContent='';
+ const chips=p?['Cut the budget to ₹6,00,000','Avoid gambling and politics']:['We are launching a sunscreen for college students with ₹10 lakh','We sell a gaming laptop to students, budget ₹6 lakh'];
+ for(const c of chips){const b=el('button',c,$('chips'),'quiet');b.type='button';b.onclick=()=>send(c)}
+ if(!p){el('h2','Your campaign plan will appear here',v,'big');el('p','You will see who to back, what each creator costs, what to expect and what could go wrong. Nothing is final until you approve it.',v,'soft')}
+ else{
+  el('div',`${rs(p.allocated)} of ${rs(p.total_budget)}`,v,'big');
+  el('p',`${p.selected_creators} creators, ${p.total_posts} posts, ${rs(p.remaining)} unspent`,v);
+  el('span',p.price_note||'Creator prices are simulated.',v,'sim');
+  const bar=el('div',null,v);bar.id='bar';
+  for(const c of p.creators){const b=el('button',c.user_id,bar);b.style.width=(100*c.allocation/p.total_budget)+'%';b.title=`${c.user_id}: ${rs(c.allocation)}`;
+   b.onclick=()=>{const d=$('c_'+c.user_id);d.open=true;d.scrollIntoView({block:'center'})}}
+  el('p',`Expected views: ${num(p.expected_performance)}. If every post does badly: ${num(p.all_low_scenario)}. If every post does well: ${num(p.all_high_scenario)}.`,v);
+  if(p.trend_scout_used===false)el('p','Trend data was not used for this plan.',v,'sim');
+  const who=block('Who to back',v);
+  for(const c of p.creators){const d=el('details',null,who,'row');d.id='c_'+c.user_id;const m=el('summary',null,d);
+   el('span',c.user_id,m);el('span',`${c.posts} × ${rs(c.cost_per_post)} = ${rs(c.allocation)}`,m);
+   el('p',`Expected views ${num(c.predicted_performance)} (range ${num(c.lower_estimate)} to ${num(c.upper_estimate)}). Data check: ${c.credibility||'not available'}. Content fit: ${c.content_fit_score??'not available'}.`,d);
+   el('p',c.rationale,d,'soft');const u=el('ul',null,d);for(const w of c.what_could_prove_it_wrong||[])el('li',w,u)}
+  if((p.agent_disagreements||[]).length){const g=block('Where the agents disagreed',v);for(const a of p.agent_disagreements)el('p',`${a.user_id}: ${a.conflict}. ${a.how_settled}`,g)}
+  const out=block('Left out of the plan',v),all=el('details',null,out);el('summary',`${p.rejected.length} creators and why`,all);
+  for(const r of p.rejected){const l=el('div',null,all,'line');el('span',`${r.user_id}: ${r.reason}`,l);el('button','Ask why',l,'quiet').onclick=()=>send(`Why not creator ${r.user_id}?`)}
+  if((p.plan_level_risks||[]).length){const k=block('Limits of this plan',v),u=el('ul',null,k);for(const x of p.plan_level_risks)el('li',x,u)}
+  const ap=el('button','Approve plan',el('div',null,v,'block'));ap.onclick=async()=>{if(await post('/approve',{}))document.querySelectorAll('#view button').forEach(b=>{if(b.textContent==='Approve plan')b.textContent='Plan approved'})}
+ }
+ if(brief){const b=block('What I understood',v),l=el('dl',null,b);
+  for(const [k,val] of Object.entries(brief)){el('dt',k.replace(/_/g,' '),l);el('dd',k==='budget'?rs(val):[].concat(val).join(', '),l)}
+  el('p','Wrong somewhere? Tell me in the chat and I will redo the plan.',b,'soft')}
+ lockUI(busy)}
+
+$('f').onsubmit=e=>{e.preventDefault();if(busy)return;send($('msg').value);$('msg').value=''};
+$('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('f').requestSubmit()}};
+document.querySelector('.file').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)await post('/upload',{csv:await f.text()});e.target.value=''};
+$('save').onclick=()=>post('/settings',{mode:$('mode').value,model:$('model').value,host:$('host').value});
+
+refresh().catch(()=>el('div','Start the app with python main.py, then reload this page.',$('log'),'it err'));
+</script>
+</body>
+</html>
