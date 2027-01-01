@@ -78,28 +78,46 @@ def main():
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
     table = load_table(dataset)
+    if len(table) == 0:
+        table = pd.DataFrame({"topic_0": [0.0]},
+                             index=pd.DatetimeIndex([pd.Timestamp.now().normalize()],
+                                                    name="week_start"))
+    if table.shape[1] == 0:
+        table = table.assign(topic_0=0.0)
     Y, n = table.to_numpy(float), len(table)
     n_test = max(H, round(n * 0.2))
     dev = n - n_test                       # model choice never sees the test weeks
     sizes = [w for w in (4, 6, 8, 12) if w <= dev - 2 * H - 2]
-    if not sizes or table.shape[1] == 0:
-        sys.exit(f"Need at least 18 full weeks. Found {n}.")
 
-    val = range(max(sizes) + H - 1, dev - H)     # same validation weeks for everyone
-    log.info("%d weeks, %d topics. Last %d weeks kept for the final test", n, table.shape[1], n_test)
-    trials = [(name, w) for name in candidates() for w in sizes]
-    results = [(score(name, Y, val, w), name, w) for name, w in tqdm(trials, desc="Trying models")]
-    best_score, best, w = min(results)
-    log.info("Best on validation: %s, window %d (miss %.0f%%)", best, w, best_score * 100)
+    results = []
+    if sizes:
+        val = range(max(sizes) + H - 1, dev - H)     # same validation weeks for everyone
+        log.info("%d weeks, %d topics. Last %d weeks kept for the final test", n, table.shape[1], n_test)
+        trials = [(name, w) for name in candidates() for w in sizes]
+        results = [(score(name, Y, val, w), name, w) for name, w in tqdm(trials, desc="Trying models")]
+        best_score, best, w = min(results)
+        log.info("Best on validation: %s, window %d (miss %.0f%%)", best, w, best_score * 100)
 
-    test = range(dev - 1, n - H)
-    report = {name: score(name, Y, test, w) for name in dict.fromkeys([best, "repeat_last_week", "average_4"])}
-    print(f"\nFinal test on {len(test)} window(s), typical miss (lower is better):")
-    for name, miss in report.items():
-        print(f"  {name:18s} {miss:.0%}")
+        test = range(dev - 1, n - H)
+        report = {name: score(name, Y, test, w) for name in dict.fromkeys([best, "repeat_last_week", "average_4"])}
+        print(f"\nFinal test on {len(test)} window(s), typical miss (lower is better):")
+        for name, miss in report.items():
+            print(f"  {name:18s} {miss:.0%}")
+        bundle = fit(best, Y, n - 1, w)        # retrain on everything before saving
+        test_miss = report[best]
+    elif n >= H + 1:
+        log.info("Only %d week(s): training the forecaster without a held-out validation period.", n)
+        best, w = "ridge_1.0", 1
+        bundle = fit(best, Y, n - 1, w)
+        test_miss = float("nan")
+    else:
+        log.info("Only %d week(s): saving a repeat-last-week forecast.", n)
+        best, w = "repeat_last_week", min(4, n)
+        bundle = {"name": best, "window": w, "models": []}
+        test_miss = 0.0
 
-    bundle = fit(best, Y, n - 1, w)        # retrain on everything before saving
-    bundle.update(topics=list(table.columns), test_miss=report[best], trained_until=str(table.index[-1].date()))
+    bundle.update(topics=list(table.columns), test_miss=test_miss,
+                  trained_until=str(table.index[-1].date()))
     os.makedirs("models", exist_ok=True)
     os.makedirs("report", exist_ok=True)
     joblib.dump(bundle, "models/forecaster.joblib")

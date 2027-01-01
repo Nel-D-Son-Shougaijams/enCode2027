@@ -76,4 +76,5 @@ the project.
   target date and recent posts can look weaker.
 - The model predicts one next post; several planned posts are not forecast separately.
 - The saved model is fitted on data up to the calibration start; it does not learn from test posts.
-- Early runs can fail with "More data required" if there are too few examples before the cutoffs.
+- There is no minimum creator, example, or date-range requirement. Very small datasets are trained
+  on all available examples, including creators with no earlier posts.

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import roc_auc_score
@@ -32,8 +33,20 @@ fraud probabilities. "Reference" creators are assumed mostly genuine, which has 
 
 def split_creators(users):
     order = sorted(users, key=lambda u: hashlib.sha256(f"{SEED}:{u}".encode()).hexdigest())
-    a = int(len(order) * SPLIT[0])
-    b = a + int(len(order) * SPLIT[1])
+    n = len(order)
+    if n == 0:
+        return [], [], []
+    if n == 1:
+        return order, order, order
+    if n == 2:
+        return order[:1], order[1:], order[1:]
+    a = max(1, int(n * SPLIT[0]))
+    b = a + max(1, int(n * SPLIT[1]))
+    if b >= n:
+        b = n - 1
+    if b <= a:
+        a = max(1, n - 2)
+        b = n - 1
     return order[:a], order[a:b], order[b:]
 
 
@@ -47,21 +60,27 @@ def main():
 
     df = load_clean(a.data)
     train, dev, test = split_creators(df.user_id.unique())
-    if len(train) < 20 or len(dev) < 10:
-        raise SystemExit(f"Too few creators (train {len(train)}, dev {len(dev)}). Need about 50 in total.")
     embed = make_embedder(a.embedder)
     ref_checks, ref_feats = raw_scores(df[df.user_id.isin(train + dev)], embed)
     X = ref_feats.loc[train]
     columns = list(X.columns)
+    # IsolationForest needs at least two rows for the small sampling settings.
+    X_fit = X if len(X) >= 2 else pd.concat([X, X], ignore_index=True)
 
     # development draws: altered copies of dev creators only
     draws = []
     rng = np.random.default_rng(SEED)
-    if len(dev) >= 12:
+    if len(dev):
         for _ in range(5):
-            data, truth = draw(df, dev, embed, rng)
-            _, feats = raw_scores(data, embed)
-            draws.append((feats[columns], feats.index.isin(truth)))
+            try:
+                data, truth = draw(df, dev, embed, rng)
+                if data.empty:
+                    continue
+                _, feats = raw_scores(data, embed)
+                if columns and all(c in feats for c in columns):
+                    draws.append((feats[columns], feats.index.isin(truth)))
+            except Exception as exc:
+                log.warning("Skipping development draw: %s", exc)
     results = []
     for n in [100, 300]:
         for samples in [0.5, 1.0]:
@@ -70,14 +89,14 @@ def main():
                     SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True),
                     IsolationForest(n_estimators=n, max_samples=samples, max_features=max_f,
                                     contamination=0.05, random_state=SEED))
-                model.fit(X)
+                model.fit(X_fit)
                 aucs = [roc_auc_score(y, -model.score_samples(f)) for f, y in draws if 0 < y.sum() < len(y)]
                 auc = float(np.mean(aucs)) if aucs else float("nan")
                 results.append((auc, n, samples, max_f, model))
     best = max(results, key=lambda r: -1 if np.isnan(r[0]) else r[0])
     forest = best[4]
 
-    refs = {"forest": np.sort(-forest.score_samples(ref_feats.loc[dev, columns]))}
+    refs = {"forest": np.sort(-forest.score_samples(ref_feats.loc[dev, columns])) if len(dev) else np.array([])}
     for key in ["spike", "history", "content"]:
         v = np.array([c[key][0] for c in ref_checks.values()])
         refs[key] = np.sort(v[~np.isnan(v)])

@@ -41,8 +41,9 @@ unusual), while content classification's `content_consistency_score` is higher =
 
 Combined pipeline requires `post_id, user_id, date, views, caption`. Optional columns include
 `username` (or `creator_name`), `likes, comments, shares, followers`, `platform`. Captions can be
-blank for a few rows, but a missing `caption` column stops content classification. At least about
-50 creators and 12+ posts per creator are needed to train and evaluate the anomaly model well.
+blank for a few rows, but a missing `caption` column stops content classification. The anomaly
+model can be trained on any number of creators; small datasets use simple reference pools and skip
+detectors that cannot be assessed.
 
 The first Sentence Transformers run downloads its caption model, so it needs internet access and the
 Python ML dependencies.

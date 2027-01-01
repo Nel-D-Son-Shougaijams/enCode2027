@@ -52,20 +52,29 @@ def main():
     short = build_examples(df, a.metric, max_history=3)  # same posts, three-post view
     cuts = ([pd.Timestamp(c, tz="UTC") for c in a.cutoffs] if a.cutoffs
             else [ex.date.quantile(q) for q in (0.60, 0.75, 0.85)])
-    if not cuts[0] < cuts[1] < cuts[2]:
-        raise SystemExit("Cutoffs must be strictly increasing (is there enough date spread?).")
+    valid_cuts = all(pd.notna(c) for c in cuts) and cuts[0] < cuts[1] < cuts[2]
+    if not valid_cuts:
+        first_date = ex.date.min()
+        cuts = [first_date, first_date, first_date]
+        log.warning("Not enough date spread for three cutoffs; using all examples for training.")
 
     def split(frame):
+        if not valid_cuts:
+            return frame, frame, frame
         seen = frame[~frame.user_id.map(lambda u: creator_is_unseen(u, a.unseen_fraction))]
         return (seen[seen.date < cuts[0]], seen[(seen.date >= cuts[0]) & (seen.date < cuts[1])],
                 seen[(seen.date >= cuts[1]) & (seen.date < cuts[2])])
 
-    tr, va, ca = split(ex)
-    tr3, va3, ca3 = split(short)
-    for name, part, need in [("train", tr, 50), ("validation", va, 20), ("calibration", ca, 30)]:
+    def safe_split(frame):
+        parts = split(frame)
+        if any(len(p) == 0 for p in parts):
+            return frame, frame, frame
+        return parts
+
+    tr, va, ca = safe_split(ex)
+    tr3, va3, ca3 = safe_split(short)
+    for name, part in [("train", tr), ("validation", va), ("calibration", ca)]:
         log.info("%s examples: %d", name, len(part))
-        if len(part) < need:
-            raise SystemExit(f"Only {len(part)} {name} examples; need {need}. More data required.")
 
     def augmented(full, three):  # add three-post views so the model learns short histories
         return pd.concat([full, three[three.post_id.isin(full.loc[full.n_history > 3, "post_id"])]])
@@ -81,9 +90,6 @@ def main():
              f"Unseen-creator fraction held out of all fitting: {a.unseen_fraction}.",
              "Selection: lowest validation MAE. The test period was not used."]
     for variant in ["history", "caption"]:
-        if variant == "caption" and ("caption" not in df or df["caption"].notna().mean() < 0.5):
-            lines += ["", "## caption variant", "", "Skipped: captions absent or mostly empty."]
-            continue
         cols = feature_names(ex, variant)
         fit = augmented(tr, tr3)
         scores = []

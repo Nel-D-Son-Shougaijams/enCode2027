@@ -46,6 +46,8 @@ def main():
     any_flag, clean = 0, 0
     for _ in range(a.draws):
         data, truth = draw(df, b["test"], embed, rng)
+        if data.empty:
+            continue
         out = score(data, b, embed)
         checks = out[["performance_anomaly_score", "history_integrity_score",
                       "content_consistency_score"]].max(axis=1).fillna(0)
@@ -66,7 +68,7 @@ def main():
     marker = Path(a.model).with_suffix(".test_runs")
     runs = int(marker.read_text()) + 1 if marker.exists() else 1
     marker.write_text(str(runs))
-    size = min(50, len(b["test"]))
+    size = max(1, min(50, len(b["test"])))
     lines = ["# Evaluation report", "",
              f"{a.draws} draws of {size} creators from {len(b['test'])} held-out creators, seed {a.seed}, "
              f"caption encoder `{b['embedder']}`. Times this model was evaluated: {runs}."]
@@ -76,11 +78,12 @@ def main():
               "", "| Method | Caught of 10 (mean) | min-max | " + " | ".join(f"{k} rate" for k in KINDS) + " | "
               "Unaltered in top 10 |", "|---|---|---|---|---|---|---|"]
     for n in names:
+        vals = totals[n] if totals[n] else [0]
         rates = " | ".join(f"{c / t:.0%}" if t else "n/a" for c, t in caught[n].values())
-        lines.append(f"| {n} | {np.mean(totals[n]):.2f} | {min(totals[n])}-{max(totals[n])} | {rates} | "
-                     f"{10 - np.mean(totals[n]):.2f} |")
+        lines.append(f"| {n} | {np.mean(vals):.2f} | {min(vals)}-{max(vals)} | {rates} | "
+                     f"{10 - np.mean(vals):.2f} |")
     lines += ["", f"Random guessing would catch about {100 / size:.1f} of 10.",
-              f"Unaltered creators marked for review by our system: {any_flag / clean:.1%}."]
+              f"Unaltered creators marked for review by our system: {(any_flag / clean) if clean else 0:.1%}."]
     Path(a.report).parent.mkdir(parents=True, exist_ok=True)
     Path(a.report).write_text("\n".join(lines) + "\n", encoding="utf-8")
     log.info("Wrote %s", a.report)

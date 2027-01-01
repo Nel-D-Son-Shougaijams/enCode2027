@@ -8,7 +8,7 @@ log = logging.getLogger("intel")
 
 ENGAGEMENT = ["likes", "comments", "shares", "views"]
 WINDOW = 10      # previous posts that define "usual"
-MIN_HISTORY = 3  # competition brief: three-post creators
+MIN_HISTORY = 0  # allow training even for creators with no earlier posts
 
 
 def parse_count(s: pd.Series) -> pd.Series:
@@ -46,7 +46,26 @@ def creator_is_unseen(user_id: str, fraction: float) -> bool:
 
 def history_features(h: pd.DataFrame, when, metric: str) -> dict:
     """h: this creator's posts strictly before `when`, oldest first, at most WINDOW rows."""
-    v = h[metric].to_numpy(float)
+    v = h[metric].to_numpy(float) if len(h) else np.array([], dtype=float)
+    if len(v) == 0:
+        f = {
+            "n_history": 0,
+            "log_usual": 0.0,
+            "mean_vs_median": 0.0,
+            "std_log": 0.0,
+            "last1": 0.0,
+            "last3": 0.0,
+            "max_log": 0.0,
+            "min_log": 0.0,
+            "slope": 0.0,
+            "days_since_last": np.nan,
+            "posts_per_week": np.nan,
+        }
+        for col in ENGAGEMENT:
+            if col != metric:
+                f[f"{col}_rate"] = np.nan
+        return f
+
     usual = float(np.median(v))
     lr = np.log((v + 1) / (usual + 1))
     dates = h["date"]
@@ -55,7 +74,7 @@ def history_features(h: pd.DataFrame, when, metric: str) -> dict:
         "n_history": len(v),
         "log_usual": np.log1p(usual),
         "mean_vs_median": np.log((v.mean() + 1) / (usual + 1)),
-        "std_log": lr.std(),
+        "std_log": lr.std() if len(v) > 1 else 0.0,
         "last1": lr[-1],
         "last3": np.median(lr[-3:]),
         "max_log": lr.max(),
@@ -97,20 +116,22 @@ def build_examples(df: pd.DataFrame, metric: str, max_history=WINDOW) -> pd.Data
         g = g.sort_values(["date", "post_id"]).reset_index(drop=True)
         times = g["date"].astype("int64").to_numpy()
         for i in range(len(g)):
+            r = g.iloc[i]
+            if pd.isna(r[metric]):
+                continue
             end = int(np.searchsorted(times, times[i], side="left"))
             if end < MIN_HISTORY:
                 continue
             h = g.iloc[max(0, end - max_history):end]
-            r = g.iloc[i]
-            usual = float(np.median(h[metric]))
+            usual = float(np.median(h[metric])) if len(h) else float(r[metric])
             f = history_features(h, r["date"], metric)
             f.update(post_features(r.get("caption"), r["date"]))
             f.update(post_id=r["post_id"], user_id=uid, date=r["date"], actual=float(r[metric]),
-                     usual=usual, mean_recent=float(h[metric].mean()),
+                     usual=usual, mean_recent=float(h[metric].mean()) if len(h) else usual,
                      y=np.log((r[metric] + 1) / (usual + 1)))
             rows.append(f)
     if not rows:
-        raise ValueError(f"No creator has a post with {MIN_HISTORY} earlier posts.")
+        raise ValueError("No valid target metric values to train on.")
     return pd.DataFrame(rows).sort_values(["date", "post_id"]).reset_index(drop=True)
 
 

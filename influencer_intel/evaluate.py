@@ -74,7 +74,17 @@ def main():
     short = build_examples(df, b["metric"], max_history=3)
     short = short[short.date >= start].reset_index(drop=True)
     if ex.empty:
-        raise SystemExit("No test examples.")
+        marker = pathlib.Path(a.model).with_suffix(".test_viewed")
+        runs = int(marker.read_text()) + 1 if marker.exists() else 1
+        marker.write_text(str(runs))
+        lines = ["# Evaluation report", "",
+                 f"Test period starts {start.date()}. Model: {b['variants'].get(a.variant, {}).get('name', '')} "
+                 f"({a.variant}). Metric: {b['metric']}.", "",
+                 "NOT TESTED: no test-period examples.", ""]
+        pathlib.Path(a.report).parent.mkdir(parents=True, exist_ok=True)
+        open(a.report, "w").write("\n".join(lines) + "\n")
+        log.info("Wrote %s", a.report)
+        return
 
     if a.export_llm:
         sample = ex.sample(min(a.export_llm, len(ex)), random_state=0)

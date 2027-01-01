@@ -45,7 +45,7 @@ def main():
             row["status"] = f"insufficient history (need {MIN_HISTORY})"
             out.append(row)
             continue
-        usual = float(np.median(h[metric]))
+        usual = float(np.median(h[metric])) if len(h) else 0.0
         has_caption = isinstance(plan.get("caption"), str) and "caption" in b["variants"]
         v = b["variants"]["caption" if has_caption else "history"]
         f = history_features(h, when, metric)

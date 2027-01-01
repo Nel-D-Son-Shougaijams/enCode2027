@@ -59,35 +59,63 @@ def main():
     df = pd.read_csv(clean_path, parse_dates=["date"], dtype={"post_id": str, "text": str})
     log.info("Loaded %d posts", len(df))
 
+    if df.empty:
+        sys.exit("No posts in the cleaned data.")
+
     split = df["date"].quantile(0.8).normalize()
     split -= pd.Timedelta(days=split.weekday())
     train = df["date"] < split
-    if train.sum() < 100 or train.all():
-        sys.exit("Need at least 100 posts before the split and some after it.")
-
-    vectors = embed(df["text"].tolist(), a.workers)
+    if not train.any():
+        train = pd.Series(True, index=df.index)
+    has_later = bool((~train).any())
+    n_train = int(train.sum())
 
     log.info("Loading BERTopic")
-    from bertopic import BERTopic
-    from umap import UMAP
-    model = BERTopic(
-        min_topic_size=a.min_size, verbose=True,
-        nr_topics=a.topics + 1 if a.topics else None,
-        umap_model=UMAP(n_neighbors=15, n_components=5, min_dist=0.0,
-                        metric="cosine", random_state=42),
-    )
-    log.info("Clustering %d training posts (no percentage here, watch the log)", train.sum())
-    learned, _ = model.fit_transform(df.loc[train, "text"].tolist(), vectors[train.to_numpy()])
-    log.info("Labelling %d later posts", (~train).sum())
-    later, _ = model.transform(df.loc[~train, "text"].tolist(), vectors[(~train).to_numpy()])
-    os.makedirs("models", exist_ok=True)
-    model.save("models/bertopic_model")
-    df.loc[train, "topic_id"] = learned
-    df.loc[~train, "topic_id"] = later
-    df["topic_id"] = df["topic_id"].astype(int)
-    names = model.get_topic_info().set_index("Topic")["Name"].to_dict()
-    names[-1] = "unassigned"
-    df["topic"] = df["topic_id"].map(names)
+    used_bertopic = False
+    if n_train >= 2:
+        try:
+            vectors = embed(df["text"].tolist(), a.workers)
+            from bertopic import BERTopic
+            from umap import UMAP
+            min_size = max(2, min(a.min_size, n_train))
+            n_neighbors = max(2, min(15, n_train - 1))
+            n_components = max(1, min(5, max(1, n_train - 2)))
+            model = BERTopic(
+                min_topic_size=min_size, verbose=True,
+                nr_topics=a.topics + 1 if a.topics else None,
+                umap_model=UMAP(n_neighbors=n_neighbors, n_components=n_components, min_dist=0.0,
+                                metric="cosine", random_state=42),
+            )
+            log.info("Clustering %d training posts (no percentage here, watch the log)", n_train)
+            learned, _ = model.fit_transform(df.loc[train, "text"].tolist(),
+                                             vectors[train.to_numpy()])
+            later = np.array([], dtype=int)
+            if has_later:
+                log.info("Labelling %d later posts", (~train).sum())
+                later, _ = model.transform(df.loc[~train, "text"].tolist(),
+                                           vectors[(~train).to_numpy()])
+            ids = np.empty(len(df), dtype=int)
+            ids[train.to_numpy()] = learned
+            if has_later:
+                ids[(~train).to_numpy()] = later
+            os.makedirs("models", exist_ok=True)
+            model.save("models/bertopic_model")
+            if (ids == -1).all():
+                df["topic_id"] = 0
+                df["topic"] = "topic_0"
+            else:
+                df["topic_id"] = ids
+                names = model.get_topic_info().set_index("Topic")["Name"].to_dict()
+                names[-1] = "unassigned"
+                df["topic"] = df["topic_id"].map(names).fillna("topic_0")
+            used_bertopic = True
+        except Exception as exc:
+            log.warning("BERTopic could not fit this dataset (%s); using one topic.", exc)
+
+    if not used_bertopic:
+        df["topic_id"] = 0
+        df["topic"] = "topic_0"
+
     df["set"] = train.map({True: "train", False: "test"})
 
     log.info("Arranging into weeks")
@@ -96,6 +124,8 @@ def main():
     first, last = df["week_start"].min(), df["week_start"].max()
     if day.min() > first: first += pd.Timedelta(weeks=1)
     if day.max().weekday() < 6: last -= pd.Timedelta(weeks=1)
+    if first > last:
+        first, last = df["week_start"].min(), df["week_start"].max()
     weeks = pd.date_range(first, last, freq="7D")
     table = pd.crosstab(df["week_start"], df["topic"]).reindex(weeks, fill_value=0)
     table.index.name = "week_start"
@@ -107,15 +137,17 @@ def main():
         df[["user_id", "date", "topic"]].to_csv(os.path.join(planner_data, "post_topics.csv"), index=False)
 
     top = table.drop(columns="unassigned", errors="ignore").sum().nlargest(8).index
-    if len(top) == 0:
-        sys.exit("No topics found. Try a smaller --min-size.")
-    ax = table[top].plot(figsize=(11, 6), marker="o")
-    ax.axvline(split.tz_localize(None), color="gray", linestyle="--")
-    ax.set_ylabel("posts per week")
-    ax.legend(fontsize=8)
-    ax.figure.tight_layout()
-    os.makedirs("report", exist_ok=True)
-    ax.figure.savefig("report/weekly_topics.png", dpi=120)
+    if len(top):
+        try:
+            ax = table[top].plot(figsize=(11, 6), marker="o")
+            ax.axvline(split.tz_localize(None), color="gray", linestyle="--")
+            ax.set_ylabel("posts per week")
+            ax.legend(fontsize=8)
+            ax.figure.tight_layout()
+            os.makedirs("report", exist_ok=True)
+            ax.figure.savefig("report/weekly_topics.png", dpi=120)
+        except Exception as exc:
+            log.warning("Could not draw weekly topic chart (%s).", exc)
     log.info("Done: %d topics, %d unassigned posts. Next: python train.py data/weekly_topics.csv",
              df.loc[df.topic_id >= 0, "topic_id"].nunique(), (df.topic_id == -1).sum())
 

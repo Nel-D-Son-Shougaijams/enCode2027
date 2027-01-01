@@ -39,9 +39,9 @@ A CSV with:
 - optional: `post_id`, `platform`, `user_id`. `user_id` is needed for the planner's
   `post_topics.csv` handoff.
 
-The topic step needs at least 100 posts before its train/test split, and the forecaster needs at
-least 18 full weeks of topic counts. Inference needs at least as many full weeks as the saved
-model's history window.
+There is no minimum row or week count. Small datasets fall back to a single topic and a simple
+forecasting rule when there are not enough posts or full weeks for the normal split and sliding
+windows. Inference needs at least as many full weeks as the saved model's history window.
 
 ## Outputs
 
