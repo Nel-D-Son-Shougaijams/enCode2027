@@ -1,0 +1,29 @@
+Document code
+
+write down in reports that the followers were simulated in the test (readme, report, and wherever followers were used.)
+create a 30mb split and assign followers to it.
+
+count dataset rows and dates. and make the latest date the current date and infer from there. Also check the dataset meets the requirements
+
+split dataset into two, Older half for training and newer half for inference.
+
+train the model
+
+Test the model the 4 tests:
+
+Test on later posts. Train on older posts and test on newer ones, using only
+what was known before each post went live. Say so if a field, such as follower
+count, was recorded later.
+
+'Compare with two simple baselines: the creator’s own recent average, and a
+language model asked to guess from the same information.
+Check your confidence. If you give an 80% range, about 80% ofrealresults
+should fall inside it.' - (done by holdout.py)
+
+Test the plan. On those later posts, compare the realresults of your picks
+with those of the most-followed creators, using the same budget and
+assumed prices.
+
+create demo video 
+
+create a PDF report on the whole project, 5 pages.

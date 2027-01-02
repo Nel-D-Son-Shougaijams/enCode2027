@@ -10,6 +10,7 @@ NAMES = {"spike": "performance_anomaly_score", "history": "history_integrity_sco
 
 
 def raw_scores(df, embed):
+    """Return raw detector checks and Isolation Forest features keyed by creator."""
     checks, feats = {}, {}
     for uid, g in df.groupby("user_id"):
         checks[uid], feats[uid] = check_creator(g, embed), creator_features(g)
@@ -17,16 +18,17 @@ def raw_scores(df, embed):
 
 
 def percentile(ref, x):
+    """Return the empirical percentile of x within sorted reference values."""
     return float(np.searchsorted(ref, x, side="left") / len(ref)) if len(ref) else np.nan
 
 
 def score(df, bundle, embed):
+    """Score creators against reference distributions and assign a review assessment."""
     checks, feats = raw_scores(df, embed)
     forest = -bundle["forest"].score_samples(feats[bundle["columns"]])
-    users = df.groupby("user_id").username.last() if "username" in df else {}
     rows = []
     for uid, anomaly in zip(feats.index, forest):
-        row = {"user_id": uid, "username": users.get(uid, ""), "n_posts": int(feats.n_posts[uid]),
+        row = {"user_id": uid, "n_posts": int(feats.n_posts[uid]),
                "anomaly_score": percentile(bundle["refs"]["forest"], anomaly)}
         flags, evidence, pcts, tail = [], [], [], 0.0
         for key, column in NAMES.items():

@@ -5,15 +5,19 @@ log = logging.getLogger("llm")
 
 
 class LLMError(RuntimeError):
+    """Raised when Ollama cannot answer or returns malformed content."""
     pass
 
 
 class Ollama:
+    """Minimal Ollama chat client with CPU/GPU fallback and status reporting."""
     def __init__(self, host="http://127.0.0.1:11434", model="qwen3:1.7b", mode="auto", timeout=600):
+        """Store host, model, mode and timeout settings and initialise status."""
         self.host, self.model, self.mode, self.timeout = host.rstrip("/"), model, mode, timeout
         self.status = {"requested": mode, "using": "not run yet", "reason": "", "model": model}
 
     def _call(self, path, body=None):
+        """Call an Ollama API path with optional JSON and decode the response."""
         req = urllib.request.Request(self.host + path, json.dumps(body).encode() if body is not None else None,
                                      {"Content-Type": "application/json"})
         try:

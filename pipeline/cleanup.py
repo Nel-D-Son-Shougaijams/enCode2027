@@ -29,6 +29,7 @@ PRIVATE = ["assistant/private"]
 
 
 def paths(include_private):
+    """Return generated intermediate paths, optionally including assistant private uploads."""
     found = []
     for pattern in TARGETS:
         found.extend(p for p in sorted(ROOT.glob(pattern)) if p.is_dir())
@@ -41,12 +42,14 @@ def paths(include_private):
 
 
 def size(path):
+    """Return total byte size of a file or directory tree."""
     if path.is_file():
         return path.stat().st_size
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
 
 
 def remove(path):
+    """Delete the contents of an intermediate path while preserving placeholder files."""
     if path.is_file():
         path.unlink()
         return
@@ -60,6 +63,7 @@ def remove(path):
 
 
 def human(n):
+    """Format a byte count as a compact human-readable string."""
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024 or unit == "GB":
             return f"{n:.1f} {unit}" if unit != "B" else f"{int(n)} B"
@@ -67,6 +71,7 @@ def human(n):
 
 
 def main():
+    """Print or delete generated intermediates according to --yes and --private."""
     p = argparse.ArgumentParser(description="Remove generated intermediate data; keep models and handoffs.")
     p.add_argument("--yes", action="store_true", help="actually delete (default: preview only)")
     p.add_argument("--private", action="store_true",

@@ -7,13 +7,17 @@ import pandas as pd
 
 from config import CLEAN, DATA_REPORT, METRICS, MIN_POSTS, log
 
+CLEAN_COLUMNS = ["post_id", "user_id", "date", "views", "likes", "comments", "shares", "caption"]
+
 
 def parse_count(v):
+    """Parse counts like '1,200', '12K' or '3.4M' into floats; invalid becomes NaN."""
     m = re.fullmatch(r"(\d*\.?\d+)([kmb]?)", str(v).strip().lower().replace(",", ""))
     return float(m[1]) * {"": 1, "k": 1e3, "m": 1e6, "b": 1e9}[m[2]] if m else np.nan
 
 
 def main():
+    """Clean raw input to allowed columns, write the clean CSV and a data report."""
     p = argparse.ArgumentParser()
     p.add_argument("--input", default="posts.csv")
     p.add_argument("--output", default=str(CLEAN))
@@ -22,17 +26,21 @@ def main():
     p.add_argument("--dayfirst", action="store_true")
     a = p.parse_args()
 
-    df = pd.read_csv(a.input, dtype=str)
-    df.columns = [c.strip().lower() for c in df.columns]
-    df = df.rename(columns=dict(m.lower().split("=", 1) for m in a.map))
-    if "username" not in df and "creator_name" in df:
-        df["username"] = df["creator_name"]
-    missing = [c for c in ["post_id", "user_id", "date", "views"] if c not in df]
+    raw_columns = list(pd.read_csv(a.input, nrows=0).columns)
+    mapping = dict(m.lower().split("=", 1) for m in a.map)
+    renamed = {c: mapping.get(c.strip().lower(), c.strip().lower()) for c in raw_columns}
+    targets = set(renamed.values())
+    missing = [c for c in ["post_id", "user_id", "date", "views"] if c not in targets]
     if missing:
-        raise SystemExit(f"Missing columns {missing}. Found {list(df.columns)}. Use --map.")
+        raise SystemExit(f"Missing columns {missing}. Found {raw_columns}. Use --map.")
+    allowed = set(CLEAN_COLUMNS) | set(METRICS)
+    keep = [c for c in raw_columns if renamed[c] in allowed]
+    df = pd.read_csv(a.input, usecols=keep, dtype=str)
+    df.columns = [renamed[c] for c in df.columns]
     n0, removed = len(df), []
 
     def drop(mask, why):
+        """Drop masked rows from df and record the reason and count."""
         nonlocal df
         removed.append((why, int(mask.sum())))
         df = df[~mask].copy()
@@ -60,6 +68,8 @@ def main():
         notes.append("`caption` column absent")
     if df.empty:
         raise SystemExit("No valid rows.")
+    df = df[[c for c in CLEAN_COLUMNS if c in df.columns]]
+    notes.append("kept only required fields: " + ", ".join(df.columns))
     df = df.sort_values(["user_id", "date", "post_id"])
     counts = df.groupby("user_id").size()
 
@@ -81,7 +91,14 @@ def main():
 
 
 def load_clean(path):
-    df = pd.read_csv(path, dtype={"post_id": str, "user_id": str, "username": str, "caption": str})
+    """Read a clean CSV using only required columns and parse dates."""
+    header = pd.read_csv(path, nrows=0).columns
+    missing = [c for c in ("post_id", "user_id", "date", "views") if c not in header]
+    if missing:
+        raise SystemExit(f"Missing required columns {missing}. Found {list(header)}")
+    use = [c for c in CLEAN_COLUMNS if c in header]
+    dtype = {c: str for c in ("post_id", "user_id", "caption") if c in use}
+    df = pd.read_csv(path, usecols=use, dtype=dtype)
     df["date"] = pd.to_datetime(df.date, utc=True, format="ISO8601")
     return df
 

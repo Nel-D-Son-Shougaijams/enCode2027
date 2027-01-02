@@ -22,7 +22,6 @@
   "creators": [
     {
       "user_id": "creator_12",
-      "username": "creator_12",
       "followers": 2500000,
       "posts": 1,
       "cost_per_post": 300000,
@@ -38,7 +37,6 @@
     },
     {
       "user_id": "creator_09",
-      "username": "creator_09",
       "followers": 300000,
       "posts": 2,
       "cost_per_post": 120000,
@@ -54,7 +52,6 @@
     },
     {
       "user_id": "creator_10",
-      "username": "creator_10",
       "followers": 700000,
       "posts": 2,
       "cost_per_post": 120000,
@@ -70,7 +67,6 @@
     },
     {
       "user_id": "creator_06",
-      "username": "creator_06",
       "followers": 60000,
       "posts": 2,
       "cost_per_post": 40000,
@@ -86,7 +82,6 @@
     },
     {
       "user_id": "creator_08",
-      "username": "creator_08",
       "followers": 180000,
       "posts": 2,
       "cost_per_post": 40000,
@@ -102,7 +97,6 @@
     },
     {
       "user_id": "creator_05",
-      "username": "creator_05",
       "followers": 35000,
       "posts": 3,
       "cost_per_post": 12000,
@@ -118,7 +112,6 @@
     },
     {
       "user_id": "creator_03",
-      "username": "creator_03",
       "followers": 15000,
       "posts": 2,
       "cost_per_post": 12000,

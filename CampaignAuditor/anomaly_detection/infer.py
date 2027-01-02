@@ -12,6 +12,7 @@ from scoring import score
 
 
 def audit(df, model_path=MODEL, as_of=None):
+    """Audit creators with a trained bundle; optionally ignore posts after as_of."""
     bundle = joblib.load(model_path)  # only load model files you created
     if as_of:
         df = df[df.date <= pd.to_datetime(as_of, utc=True)]
@@ -22,6 +23,7 @@ def audit(df, model_path=MODEL, as_of=None):
 
 
 def main():
+    """Load clean data and a model, audit every creator and write the CSV handoff."""
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=str(CLEAN))
     p.add_argument("--model", default=str(MODEL))
@@ -33,7 +35,6 @@ def main():
     if a.hide_names:
         alias = {u: f"creator_{i:03d}" for i, u in enumerate(sorted(out.user_id), 1)}
         out["user_id"] = out.user_id.map(alias)
-        out["username"] = out.user_id
         log.warning("Caption words in evidence may still identify creators; read before submitting.")
     Path(a.output).parent.mkdir(parents=True, exist_ok=True)
     out.drop(columns="rank_score").to_csv(a.output, index=False, float_format="%.3f")

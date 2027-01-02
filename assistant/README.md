@@ -38,13 +38,16 @@ dataset is uploaded and a campaign has been described.
 ## How it works
 
 1. **Upload** a CSV with a `user_id` column. Required for full inference: `post_id, user_id, date,
-   caption, views`; `followers` is required by the planner, and `username`/`creator_name` are
-   supported.
-2. `anonymise` runs in `assistant/private/`: `user_id` values, `username`/`creator_name` and
-   `@handles` in captions are replaced with stable aliases. The original IDs/names mapping is saved
-   to `assistant/private/posts_names.json` and is never uploaded. It also writes
-   `assistant/private/creators.csv` with follower counts for the planner. If there are no valid
-   follower counts, the planner refuses to price creators instead of guessing.
+   caption, views`; `followers` is required by the planner; `likes, comments, shares` are optional.
+   All other columns (including `username`/`creator_name`) are not passed downstream.
+2. `anonymise` runs in `assistant/private/`: `user_id` values and `@handles` in captions are
+   replaced with stable aliases. Values from extra columns (including `username`/`creator_name`, if
+   present) are used only to scrub those strings from captions and then dropped; only the post
+   columns (`post_id, user_id, date, caption, views, likes, comments, shares`) are written to
+   `assistant/private/posts.csv`. The original ID mapping is saved to
+   `assistant/private/posts_names.json` and is never uploaded. `followers` is used only to write
+   `assistant/private/creators.csv` for the planner. If there are no valid follower counts, the
+   planner refuses to price creators instead of guessing.
 3. On chat, the Ollama model returns JSON with intent, campaign description, desired/avoided topics,
    target audience and any creator IDs mentioned in the message. Budget amounts are extracted by
    regex code, not by the model.

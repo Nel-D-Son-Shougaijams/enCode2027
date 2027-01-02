@@ -15,11 +15,13 @@ calls = []
 
 
 def stand_in(texts):
+    """Deterministic hashing-based stand-in encoder that records batch sizes."""
     calls.append(len(texts))
     return vec.transform(texts).toarray()
 
 
 def creator(uid, captions):
+    """Build synthetic post rows for one creator with given captions."""
     return [dict(post_id=f"{uid}{i}", user_id=uid, username=uid, date=f"2026-01-01T{i % 24:02d}:00:00",
                  caption=c) for i, c in enumerate(captions)]
 
@@ -30,10 +32,12 @@ rows = (creator("steady", ["gaming laptop review"] * 100)
         + creator("silent", ["", None]))
 df, report = prepare(pd.DataFrame(rows + rows[:1]))
 assert report["removed_duplicate_post_id"] == 1
+assert "username" not in df.columns
 brief = {"desired_topics": ["gaming laptop"], "avoid_topics": ["casino betting"]}
 with tempfile.TemporaryDirectory() as d:
     e = Embedder("stand-in", d, stand_in)
     r = {x["user_id"]: x for x in classify(df, brief, e, DEFAULTS)}
+    assert all("username" not in x for x in r.values())
     assert r["steady"]["content_fit_score"] > 90 and r["once"]["content_fit_score"] < 5
     assert r["bet"]["avoid_post_count"] == 5 and r["bet"]["avoid_topic_risk_score"] > 70
     assert r["steady"]["avoid_topic_risk_score"] == 0

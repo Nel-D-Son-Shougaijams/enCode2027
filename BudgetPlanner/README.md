@@ -38,7 +38,7 @@ python planner.py --brief path/to/brief.json \
 
 | File | Comes from | Needed columns |
 |---|---|---|
-| `creators.csv` | you / the assistant upload | `user_id, followers` (`username` optional). Followers may be numeric or strings like `12K`, `1.2M`. |
+| `creators.csv` | you / the assistant upload | `user_id, followers`. Followers may be numeric or strings like `12K`, `1.2M`. Extra columns (including `username`) are ignored and never read. |
 | `intel.csv` | Influencer Intel `infer.py` | `user_id`, `usual_performance`, `predicted_performance`, `lower_estimate`, `upper_estimate` |
 | `auditor.csv` | Campaign Auditor combined output | `user_id`, `content_fit_score`, `avoid_topic_risk_score`, `anomaly_assessment` |
 | `trends.csv` | Trend Scout `infer.py` | `topic`, `predicted_growth` (ratio, 1 = flat) |
@@ -62,10 +62,26 @@ Notes:
 
 - `<out>/plan.json` — full plan, rejected creators, constraint checks, explanations, disagreements
   and risks.
-- `<out>/plan.csv` — chosen creators, posts, costs, expected performance, bounds and rationale.
+- `<out>/plan.csv` — chosen creators (by `user_id`), posts, costs, expected performance, bounds and
+  rationale. No username fields are written.
 - `<out>/rejected.csv` — every non-selected creator and the reason.
 - `data/predictions/` — default destination for plans.
 - `report/` — evaluation reports.
+
+## Code map
+
+| File | Responsibility |
+|---|---|
+| `config.py` | Default rates, limits, scoring weights and `load_config()` merging JSON/brief/CLI overrides. |
+| `inputs.py` | Reads only required/optional CSV columns, validates IDs/uniqueness and parses count strings. |
+| `scoring.py` | Builds one candidate row per creator: eligibility, risk-adjusted value, trend alignment, conflicts. |
+| `optimizer.py` | SciPy/HiGHS mixed-integer model selecting creators and post counts; raises `Infeasible`. |
+| `constraints.py` | Rate-card lookup, config validation and independent checks of a finished plan. |
+| `planner.py` | Main load → score → optimise → validate → explain → save pipeline and CLI. |
+| `explain.py` | Rationales, risk notes, why-not analysis, constraint what-ifs and agent-conflict settlements. |
+| `baselines.py` | Simple most-followed comparison strategy used by evaluation. |
+| `evaluate.py` | Historical replay of the planner, ablations and altered-pool scenarios, writing reports. |
+| `tests/test_planner.py` | Optimizer/rule tests against brute force and edge cases. |
 
 ## Evaluation
 

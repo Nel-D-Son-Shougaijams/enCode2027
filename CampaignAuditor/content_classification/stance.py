@@ -14,6 +14,7 @@ _pipe = None
 
 
 def _model():
+    """Load and cache the zero-shot stance classifier."""
     global _pipe
     if _pipe is None:
         from transformers import pipeline

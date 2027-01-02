@@ -40,8 +40,9 @@ unusual), while content classification's `content_consistency_score` is higher =
 ## Inputs
 
 Combined pipeline requires `post_id, user_id, date, views, caption`. Optional columns include
-`username` (or `creator_name`), `likes, comments, shares, followers`, `platform`. Captions can be
-blank for a few rows, but a missing `caption` column stops content classification. The anomaly
+`likes, comments, shares`. Captions can be blank for a few rows, but a missing `caption` column
+stops content classification. Other columns (including `username`/`creator_name`, `followers`,
+`platform`) are ignored and removed from cleaned data before training or inference. The anomaly
 model can be trained on any number of creators; small datasets use simple reference pools and skip
 detectors that cannot be assessed.
 
@@ -50,7 +51,11 @@ Python ML dependencies.
 
 ## Standalone components
 
-Both halves can also be run independently from this folder.
+Both halves can also be run independently from this folder. Each has its own README with a module
+map, full flags and limitations:
+
+- [Anomaly detection](anomaly_detection/README.md)
+- [Content classification](content_classification/README.md)
 
 ### Anomaly detection
 
@@ -61,8 +66,9 @@ python anomaly_detection/infer.py --hide-names
 python anomaly_detection/evaluate.py
 ```
 
-- Required columns: `post_id, user_id, date, views`; optional `username`, `caption`, `likes,
-  comments, shares`, `followers`.
+- Required columns: `post_id, user_id, date, views`; optional `caption`, `likes, comments,
+  shares`. Any other columns (including `username`/`creator_name`) are dropped before training or
+  inference.
 - Defaults: clean file `anomaly_detection/data/clean.csv`, cache
   `anomaly_detection/data/embedding_cache.npz`, model `anomaly_detection/models/auditor.joblib`,
   reports in `report/` (`DATA_REPORT.md`, `MODEL_REPORT.md`, `EVALUATION_REPORT.md`), inference output
@@ -80,13 +86,14 @@ python anomaly_detection/evaluate.py
 ### Content classification
 
 ```text
-python content_classification/prepare.py --input content_classification/data/sample_posts.csv
+python content_classification/prepare.py --input posts.csv
 python content_classification/infer.py --brief content_classification/data/example_brief.json --data content_classification/data/clean.csv
 python content_classification/evaluate.py
 ```
 
-- `prepare.py` requires `post_id, user_id, username` (or `creator_name`), `date, caption` and writes
-  `content_classification/data/clean.csv` plus `.report.json`.
+- `prepare.py` requires `post_id, user_id, date, caption` and writes
+  `content_classification/data/clean.csv` plus `.report.json`; extra columns (including
+  `username`/`creator_name`) are dropped.
 - `infer.py` writes `data/content_classification/content_fit.csv` and `.json` by default; the
   embedding cache lives in `content_classification/embeddings/`.
 - `content_fit_score` (0-100) is a weighted mix of recency-weighted relevant-post share and

@@ -13,7 +13,9 @@ from common import (build_examples, bucket, conformal_q, creator_is_unseen, feat
 
 
 def candidates():
+    """Yield named candidate regressor pipelines (Ridge, RandomForest, optional XGBoost)."""
     def pipe(model, scale=False):
+        """Build an imputation pipeline with optional scaling around a regressor."""
         steps = [SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True)]
         return make_pipeline(*(steps + ([StandardScaler()] if scale else []) + [model]))
     for al in [0.1, 1, 10, 100]:
@@ -33,10 +35,12 @@ def candidates():
 
 
 def mae(y, p):
+    """Return mean absolute error between y and predictions p."""
     return float(np.mean(np.abs(y - p)))
 
 
 def main():
+    """Train and select history/caption variants, calibrate intervals, and save model plus report."""
     p = argparse.ArgumentParser()
     p.add_argument("--data", default="data/clean.csv")
     p.add_argument("--model", default="models/influencer_intel.joblib")
@@ -59,6 +63,7 @@ def main():
         log.warning("Not enough date spread for three cutoffs; using all examples for training.")
 
     def split(frame):
+        """Split examples by date cutoffs into train/validation/calibration for seen creators."""
         if not valid_cuts:
             return frame, frame, frame
         seen = frame[~frame.user_id.map(lambda u: creator_is_unseen(u, a.unseen_fraction))]
@@ -66,6 +71,7 @@ def main():
                 seen[(seen.date >= cuts[1]) & (seen.date < cuts[2])])
 
     def safe_split(frame):
+        """Use fallback full-data splits when a chronological split leaves any part empty."""
         parts = split(frame)
         if any(len(p) == 0 for p in parts):
             return frame, frame, frame
@@ -77,6 +83,7 @@ def main():
         log.info("%s examples: %d", name, len(part))
 
     def augmented(full, three):  # add three-post views so the model learns short histories
+        """Add three-post history rows for examples that also have longer histories."""
         return pd.concat([full, three[three.post_id.isin(full.loc[full.n_history > 3, "post_id"])]])
 
     bundle = {"metric": a.metric, "cutoffs": [c.isoformat() for c in cuts],

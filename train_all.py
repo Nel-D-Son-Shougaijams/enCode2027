@@ -31,16 +31,19 @@ bar = None
 
 
 def show():
+    """Refresh the progress bar with currently running steps."""
     bar.set_postfix_str("running: " + ", ".join(sorted(running)) if running else "", refresh=False)
     bar.refresh()
 
 
 def tick(stop):
+    """Periodically refresh the progress bar until the stop event is set."""
     while not stop.wait(1):     # keep the clock moving during long steps
         show()
 
 
 def find_gpu():
+    """Return a usable CUDA GPU name, or warn when nvidia-smi exists but torch cannot use it."""
     code = "import torch; print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else '')"
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     name = r.stdout.strip()
@@ -50,6 +53,7 @@ def find_gpu():
 
 
 def find_npu():
+    """Detect a local NPU device for informational output."""
     if os.name == "nt":
         cmd = ["powershell", "-NoProfile", "-Command",
                "(Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'NPU|AI Boost').FriendlyName"]
@@ -82,6 +86,7 @@ def run(log, env, cwd, script, *args):
 
 
 def trend(tmp, log, env, gpu):
+    """Train Trend Scout in a temporary directory and copy models, reports and weekly counts back."""
     work = tmp / "trend"      # the Trend scripts write relative to the current folder, so run them here
     work.mkdir()
     run(log, env, work, TREND / "prepare.py", tmp / "topic_sample.csv")
@@ -94,6 +99,7 @@ def trend(tmp, log, env, gpu):
 
 
 def intel(tmp, log, env, gpu):
+    """Prepare, train and evaluate Influencer Intel on the creator sample."""
     clean, model = tmp / "intel_clean.csv", INTEL / "models" / "influencer_intel.joblib"
     model.parent.mkdir(parents=True, exist_ok=True)
     run(log, env, INTEL, INTEL / "prepare.py", "--input", tmp / "creator_sample.csv", "--output", clean,
@@ -105,6 +111,7 @@ def intel(tmp, log, env, gpu):
 
 
 def anomaly(tmp, log, env, gpu):
+    """Prepare, train and evaluate Campaign Auditor anomaly detection on the creator sample."""
     clean, model = tmp / "anomaly_clean.csv", AUDIT / "models" / "auditor.joblib"
     model.parent.mkdir(parents=True, exist_ok=True)
     run(log, env, AUDIT, AUDIT / "prepare.py", "--input", tmp / "creator_sample.csv", "--output", clean,
@@ -116,6 +123,7 @@ def anomaly(tmp, log, env, gpu):
 
 
 def main():
+    """Sample a large input once, train all pipelines concurrently and write logs/reports."""
     ram = psutil.virtual_memory()
     scale = ram.total / (8 * big.GB)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -154,6 +162,7 @@ def main():
     REPORTS.mkdir(parents=True, exist_ok=True)
 
     def attempt(item):
+        """Run one pipeline, logging failures and updating the progress bar."""
         name, pipeline = item
         log = LOGS / f"{name}.log"
         log.write_text("", encoding="utf-8")

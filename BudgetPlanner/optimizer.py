@@ -7,6 +7,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 
 
 class Infeasible(ValueError):
+    """Raised when no plan can satisfy the active constraints."""
     pass
 
 
@@ -34,6 +35,7 @@ def optimize(cands, cfg):
     rows, lo, hi = [], [], []
 
     def add(row, low, high):
+        """Add one linear constraint row with lower and upper bounds."""
         rows.append(row)
         lo.append(low)
         hi.append(high)

@@ -12,6 +12,7 @@ from tqdm import tqdm
 
 
 def parse_dates(s):
+    """Parse ISO, DD/MM/YYYY and 10-digit Unix date strings to UTC timestamps."""
     s = s.fillna("").str.strip()
     out = pd.to_datetime(s.where(s.str.match(r"^\d{4}-")), format="ISO8601", utc=True, errors="coerce")
     for fmt in ("%d/%m/%Y %H:%M", "%d/%m/%Y"):
@@ -21,6 +22,7 @@ def parse_dates(s):
 
 
 def main():
+    """Stream a CSV, summarise posts and date range per creator, and write the table."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("csv")
     p.add_argument("--map", nargs="*", default=[], help="yourname=expectedname")
@@ -85,6 +87,7 @@ def main():
 
 
 def merge(parts):
+    """Merge partial creator summary tables by summing counts and combining dates."""
     return pd.concat(parts).groupby(level=0).agg({"posts": "sum", "dated": "sum", "first": "min", "last": "max"})
 
 

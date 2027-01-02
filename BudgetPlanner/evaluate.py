@@ -27,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def run(script, *args, cwd):
+    """Run a Python script in the given working directory and raise if it fails."""
     r = subprocess.run([sys.executable, str(script), *map(str, args)], cwd=cwd, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(f"{script.name} failed: {(r.stderr or r.stdout)[-600:]}")
@@ -88,6 +89,7 @@ def alter(posts, pool, seed, auditor_dir):
 
 
 def history_stats(before):
+    """Return {user_id: (median, p10, p90)} of up to the last 10 valid views per creator."""
     out = {}
     for u, g in before.groupby("user_id"):
         v = g.sort_values("date").views.dropna().tail(10)
@@ -110,6 +112,7 @@ def realised(alloc, future, cfg, followers, altered=frozenset()):
 
 
 def plan_strategies(data, cfg, brief, date, followers, pool_rows):
+    """Run the full planner, ablated agent variants and the most-followed baseline for one date."""
     variants = {"Full planner": {}, "Without Influencer Intel": {"intel": False},
                 "Without Trend Scout": {"trend": False}, "Without Campaign Auditor": {"auditor": False},
                 "Baseline: no AI agents": {"intel": False, "trend": False, "auditor": False}}
@@ -127,6 +130,7 @@ def plan_strategies(data, cfg, brief, date, followers, pool_rows):
 
 
 def main():
+    """Replay the planner at each supplied date for normal and altered pools, then write results and report."""
     p = argparse.ArgumentParser()
     for name in ["posts", "creators", "brief"]:
         p.add_argument(f"--{name}", required=True)
@@ -142,11 +146,21 @@ def main():
     brief_path = Path(a.brief).resolve()
     brief = json.loads(brief_path.read_text(encoding="utf-8"))
     cfg = load_config(brief=brief)
-    posts = pd.read_csv(a.posts, dtype={"post_id": str, "user_id": str})
+    posts_columns = ["post_id", "user_id", "date", "caption", "views", "likes", "comments", "shares"]
+    header = pd.read_csv(a.posts, nrows=0).columns
+    missing = [c for c in ("post_id", "user_id", "date", "views", "caption") if c not in header]
+    if missing:
+        raise SystemExit(f"Posts file is missing columns {missing}; found {list(header)}")
+    posts = pd.read_csv(a.posts, usecols=[c for c in posts_columns if c in header],
+                        dtype={"post_id": str, "user_id": str})
     posts["date"] = pd.to_datetime(posts.date, utc=True, format="mixed")
     posts["views"] = pd.to_numeric(posts.views, errors="coerce")
     posts = posts.drop_duplicates("post_id", keep="last")
-    creators = pd.read_csv(a.creators, dtype={"user_id": str})
+    creator_header = pd.read_csv(a.creators, nrows=0).columns
+    missing = [c for c in ("user_id", "followers") if c not in creator_header]
+    if missing:
+        raise SystemExit(f"Creators file is missing columns {missing}; found {list(creator_header)}")
+    creators = pd.read_csv(a.creators, usecols=["user_id", "followers"], dtype={"user_id": str})
     results, notes = [], []
     for n, raw in enumerate(a.dates):
         date = pd.to_datetime(raw, utc=True)
@@ -165,6 +179,7 @@ def main():
             notes.append(f"{raw}: Trend Scout NOT TESTED (no files in {tdir}).")
 
         def score(intel_file, audit_file, history, altered):
+            """Evaluate every strategy on one scenario and append realised-view outcomes to results."""
             data = load_inputs(str(work / "creators.csv"), str(intel_file), str(audit_file), **trend)
             data["creators"] = data["creators"].copy()
             stats = history_stats(history)

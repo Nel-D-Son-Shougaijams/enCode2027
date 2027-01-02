@@ -9,11 +9,14 @@ log = logging.getLogger("intel")
 ENGAGEMENT = ["likes", "comments", "shares", "views"]
 WINDOW = 10      # previous posts that define "usual"
 MIN_HISTORY = 0  # allow training even for creators with no earlier posts
+MODEL_COLUMNS = ["post_id", "user_id", "date", "views", "likes", "comments", "shares", "caption"]
+EVAL_COLUMNS = MODEL_COLUMNS + ["followers"]
 
 
 def parse_count(s: pd.Series) -> pd.Series:
     """'1,200' / '12K' / '3.4M' -> float. Invalid or negative -> NaN (never filled)."""
     def one(v):
+        """Parse one engagement count string into a float or NaN."""
         if pd.isna(v):
             return np.nan
         m = re.fullmatch(r"([0-9]*\.?[0-9]+)([kmb]?)", str(v).strip().lower().replace(",", ""))
@@ -24,6 +27,7 @@ def parse_count(s: pd.Series) -> pd.Series:
 
 
 def parse_dates(s: pd.Series, dayfirst=False) -> pd.Series:
+    """Parse numeric Unix or mixed text dates into UTC timestamps."""
     num = pd.to_numeric(s, errors="coerce")
     if num.notna().mean() > 0.9 and num.median() > 1e8:  # unix epoch, seconds or milliseconds
         out = pd.to_datetime(num, unit="ms" if num.median() > 1e11 else "s", utc=True, errors="coerce")
@@ -32,8 +36,15 @@ def parse_dates(s: pd.Series, dayfirst=False) -> pd.Series:
     return out
 
 
-def read_clean(path) -> pd.DataFrame:
-    df = pd.read_csv(path, dtype={"post_id": str, "user_id": str, "username": str})
+def read_clean(path, include_followers=False) -> pd.DataFrame:
+    """Read only allowed model or evaluation columns after checking required headers."""
+    allowed = EVAL_COLUMNS if include_followers else MODEL_COLUMNS
+    header = pd.read_csv(path, nrows=0).columns
+    missing = [c for c in ("post_id", "user_id", "date") if c not in header]
+    if missing:
+        raise SystemExit(f"Missing required columns {missing}. Found {list(header)}")
+    use = [c for c in allowed if c in header]
+    df = pd.read_csv(path, usecols=use, dtype={"post_id": str, "user_id": str})
     df["date"] = pd.to_datetime(df["date"], utc=True, format="ISO8601")
     return df.sort_values(["user_id", "date", "post_id"]).reset_index(drop=True)
 
@@ -140,24 +151,29 @@ META_COLS = ["post_id", "user_id", "date", "actual", "usual", "mean_recent", "y"
 
 
 def feature_names(ex: pd.DataFrame, variant: str) -> list:
+    """Return feature columns for the history or caption variant."""
     base = [c for c in ex.columns if c not in META_COLS + CAPTION_COLS]
     return base + (CAPTION_COLS if variant == "caption" else [])
 
 
 def bucket(n) -> str:
+    """Map history length into a conformal interval bucket."""
     return "3-4" if n < 5 else "5-9" if n < 10 else "10"
 
 
 def conformal_q(residuals, level=0.8) -> float:
+    """Return the finite-sample conformal quantile of absolute residuals."""
     r = np.sort(np.abs(residuals))
     k = int(np.ceil((len(r) + 1) * level))
     return float(r[min(k, len(r)) - 1]) if len(r) else float("nan")
 
 
 def interval(bundle_variant: dict, pred, n_history):
+    """Return log-scale lower/upper prediction bounds from bucket-specific quantiles."""
     q = np.array([bundle_variant["q"].get(bucket(n), bundle_variant["q"]["all"]) for n in n_history])
     return pred - q, pred + q
 
 
 def to_views(y, usual):
+    """Convert log-ratio predictions back to non-negative view counts."""
     return np.maximum(np.exp(y) * (np.asarray(usual) + 1) - 1, 0)

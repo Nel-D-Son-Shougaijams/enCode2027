@@ -17,6 +17,7 @@ from scoring import build_candidates
 
 
 def make_plan(data, cfg, brief=None, as_of=None):
+    """Build candidates, optimise eligible creators, validate and assemble the plan."""
     validate_config(cfg)
     cands = build_candidates(data, cfg, brief, as_of)
     eligible = [r for r in cands if r["eligible"]]
@@ -27,7 +28,7 @@ def make_plan(data, cfg, brief=None, as_of=None):
         if not posts:
             continue
         factor = sum(cfg["diminishing"][:posts])
-        picks.append({"user_id": r["user_id"], "username": r["username"], "followers": int(r["followers"]),
+        picks.append({"user_id": r["user_id"], "followers": int(r["followers"]),
                       "posts": posts, "cost_per_post": r["cost_per_post"],
                       "price_type": "SIMULATED" if cfg["prices_simulated"] else "quoted",
                       "allocation": posts * r["cost_per_post"],
@@ -70,6 +71,7 @@ def make_plan(data, cfg, brief=None, as_of=None):
 
 
 def save(plan, out):
+    """Save plan JSON, CSV and rejected list without overwriting an existing plan."""
     out = Path(out)
     if (out / "plan.json").exists():
         raise SystemExit(f"{out} already has a plan. Use a new --out so the original is kept.")
@@ -80,6 +82,7 @@ def save(plan, out):
 
 
 def compare(old, new):
+    """Compare two plans by changed post counts, spend and expected performance."""
     a = {p["user_id"]: p["posts"] for p in old["creators"]}
     b = {p["user_id"]: p["posts"] for p in new["creators"]}
     changes = {u: [a.get(u, 0), b.get(u, 0)] for u in sorted(set(a) | set(b)) if a.get(u, 0) != b.get(u, 0)}
@@ -89,6 +92,7 @@ def compare(old, new):
 
 
 def main():
+    """CLI entry point: load inputs, optimise, optionally explain/compare and save."""
     p = argparse.ArgumentParser()
     p.add_argument("--brief", required=True)
     p.add_argument("--data-dir", help="folder with creators.csv, intel.csv, auditor.csv, trends.csv, post_topics.csv")
@@ -106,6 +110,7 @@ def main():
     a = p.parse_args()
 
     def path(name, attr):
+        """Resolve an agent CSV path from an explicit flag or the --data-dir folder."""
         given = getattr(a, attr)
         if given:
             return given

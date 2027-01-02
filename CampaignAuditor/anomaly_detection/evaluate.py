@@ -26,6 +26,7 @@ def baseline(df):
 
 
 def main():
+    """Run repeated sampled-alteration trials and write the evaluation report."""
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=str(CLEAN))
     p.add_argument("--model", default=str(MODEL))

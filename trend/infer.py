@@ -13,8 +13,9 @@ PLANNER_DATA = Path(__file__).resolve().parents[1] / "BudgetPlanner" / "data"
 def table_from_posts(path):
     """Label new posts with the saved topic model and return weekly counts plus post topics."""
     from bertopic import BERTopic
-    raw = pd.read_csv(path, dtype=str)
-    cols = find_columns(raw, {})
+    header = list(pd.read_csv(path, nrows=0).columns)
+    cols = find_columns(pd.DataFrame(columns=header), {})
+    raw = pd.read_csv(path, usecols=list(dict.fromkeys(cols.values())), dtype=str)
     df = pd.DataFrame({new: raw[old] for new, old in cols.items()})
     df["date"] = parse_dates(df["created_at"])
     df["text"] = df["text"].fillna("").str.strip()
@@ -41,6 +42,7 @@ def table_from_posts(path):
     return table, post_topics
 
 def main():
+    """Load the forecaster, label posts or reuse the weekly table, predict, and write planner handoffs."""
     p = argparse.ArgumentParser()
     p.add_argument("--posts", help="CSV of posts; must cover recent weeks without gaps")
     a = p.parse_args()

@@ -3,11 +3,13 @@ from optimizer import Infeasible, optimize
 
 
 def value_of(alloc, cands, cfg):
+    """Return total value of an allocation using per-post values and diminishing returns."""
     by = {r["user_id"]: r for r in cands}
     return sum(by[u]["value_per_post"] * sum(cfg["diminishing"][:n]) for u, n in alloc.items())
 
 
 def why_selected(r, posts, cfg):
+    """Return a human-readable reason for a creator's selection and post count."""
     text = (f"Predicted {r['predicted']:,.0f} per post ({r['source']}; range {r['lower']:,.0f}-{r['upper']:,.0f}) "
             f"at ₹{r['cost_per_post']:,.0f}{' (simulated price)' if cfg['prices_simulated'] else ''}; {1000 * r['value_per_post'] / r['cost_per_post']:,.1f} value per "
             f"₹1,000. Content fit {r.get('content_fit')}, credibility '{r.get('credibility')}'.")

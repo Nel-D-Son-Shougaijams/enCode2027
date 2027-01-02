@@ -39,6 +39,7 @@ DEFAULTS = {
 
 
 def load_config(path=None, brief=None, **overrides):
+    """Merge DEFAULTS, an optional JSON config, brief constraints/budget and CLI overrides."""
     cfg = copy.deepcopy(DEFAULTS)
     sources = []
     if path:

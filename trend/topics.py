@@ -15,6 +15,7 @@ log = logging.getLogger("topics")
 _model = None
 
 def start_worker(threads):
+    """Initialise a worker process with a Sentence Transformers model and limited CPU threads."""
     global _model
     import torch
     from sentence_transformers import SentenceTransformer
@@ -22,9 +23,11 @@ def start_worker(threads):
     _model = SentenceTransformer(MODEL)
 
 def encode(chunk):
+    """Encode one text chunk with the worker's global model."""
     return _model.encode(chunk, show_progress_bar=False)
 
 def embed(texts, workers):
+    """Embed unique texts in parallel chunks and restore the original row order."""
     unique = list(dict.fromkeys(texts))     # repeated posts are only processed once
     chunks = [unique[i:i + CHUNK] for i in range(0, len(unique), CHUNK)]
     workers = max(1, min(workers, len(chunks)))
@@ -42,6 +45,7 @@ def embed(texts, workers):
     return np.vstack(done)[[where[t] for t in texts]]
 
 def main():
+    """Read cleaned posts, fit/label BERTopic, build weekly counts and write outputs/plots."""
     p = argparse.ArgumentParser()
     p.add_argument("--input", default="data/clean.csv", help="cleaned posts CSV")
     p.add_argument("--output-dir", help="where to write posts_with_topics.csv and weekly_topics.csv "
@@ -56,7 +60,13 @@ def main():
         sys.exit("Run prepare.py first.")
     out_dir = os.path.abspath(a.output_dir) if a.output_dir else os.path.dirname(clean_path)
     os.makedirs(out_dir, exist_ok=True)
-    df = pd.read_csv(clean_path, parse_dates=["date"], dtype={"post_id": str, "text": str})
+    header = pd.read_csv(clean_path, nrows=0).columns
+    missing = [c for c in ("post_id", "date", "text") if c not in header]
+    if missing:
+        sys.exit(f"Missing required columns {missing}. Found {list(header)}")
+    use = [c for c in ("post_id", "user_id", "date", "text") if c in header]
+    df = pd.read_csv(clean_path, usecols=use, parse_dates=["date"],
+                     dtype={"post_id": str, "text": str})
     log.info("Loaded %d posts", len(df))
 
     if df.empty:

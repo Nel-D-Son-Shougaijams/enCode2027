@@ -8,6 +8,7 @@ from config import CACHE_DIR, DEFAULTS, log
 
 
 class Embedder:
+    """Cached text encoder mapping captions to unit-length vectors."""
     def __init__(self, model_name=DEFAULTS["model"], cache_dir=CACHE_DIR, encoder=None):
         """encoder: optional function(list[str]) -> array, used by tests instead of the model."""
         self.model_name, self._encoder = model_name, encoder
@@ -19,6 +20,7 @@ class Embedder:
                 self.cache = dict(zip(z["keys"].tolist(), z["vectors"]))
 
     def _encode(self, texts):
+        """Lazily load the Sentence Transformers model and encode texts."""
         if self._encoder is None:  # load the model only when something new must be encoded
             try:
                 from sentence_transformers import SentenceTransformer
@@ -30,6 +32,7 @@ class Embedder:
         return np.asarray(self._encoder(texts), dtype=np.float32)
 
     def encode(self, texts):
+        """Return cached or newly encoded unit vectors for non-empty texts."""
         texts = [t if isinstance(t, str) else "" for t in texts]
         if not texts or any(not t.strip() for t in texts):
             raise ValueError("encode() needs a non-empty list of non-empty texts")
@@ -43,6 +46,7 @@ class Embedder:
         return np.stack([self.cache[k] for k in keys])
 
     def save(self):
+        """Write the embedding cache to disk."""
         if self.cache:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(self.path, keys=np.array(list(self.cache)),

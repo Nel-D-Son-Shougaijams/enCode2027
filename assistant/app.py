@@ -42,6 +42,7 @@ def parse_budget(text):
 
 
 def alias(uid):
+    """Return a stable anonymous creator ID derived from SHA-256 of the original ID."""
     return "c_" + hashlib.sha256(uid.encode()).hexdigest()[:8]
 
 
@@ -59,26 +60,29 @@ def follower_count(value):
         return float(match[1]) * {"k": 1e3, "m": 1e6, "b": 1e9}[match[2]]
 
 
+POST_COLUMNS = ("post_id", "user_id", "date", "caption", "views", "likes", "comments", "shares")
+INPUT_COLUMNS = POST_COLUMNS + ("followers",)
+
+
 def anonymise(text, out):
-    """Replace ids, names and @handles before any agent or model sees the data."""
+    """Replace ids, scrub names/handles from captions, and keep only needed columns."""
     rows = list(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))))
     if not rows or "user_id" not in rows[0]:
         raise ValueError("The CSV needs a user_id column.")
     mapping = {}
     for r in rows:
         a = mapping.setdefault(r["user_id"], alias(r["user_id"]))
-        name = r.get("username") or r.get("creator_name") or ""
         if r.get("caption"):
-            if len(name) > 2:
+            extras = [v.strip() for k, v in r.items()
+                      if k not in INPUT_COLUMNS and isinstance(v, str) and len(v.strip()) > 2]
+            for name in extras:
                 r["caption"] = re.sub(re.escape(name), a, r["caption"], flags=re.I)
             r["caption"] = re.sub(r"@[\w.]+", "@user", r["caption"])
         r["user_id"] = a
-        for column in ("username", "creator_name"):
-            if column in r and r[column]:
-                r[column] = a
+    keep = [c for c in rows[0] if c in POST_COLUMNS]
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(f, fieldnames=keep, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
     PRIVATE.mkdir(parents=True, exist_ok=True)
@@ -98,6 +102,7 @@ def anonymise(text, out):
 
 
 def columns(path):
+    """Return the CSV header column names, tolerating a UTF-8 BOM."""
     with open(path, encoding="utf-8-sig", errors="ignore") as f:
         return set(next(csv.reader(f), []))
 
@@ -142,6 +147,7 @@ def find_handoffs(folder):
 
 
 def run(args):
+    """Run a Python script from the project root and return stdout, raising on failure."""
     r = subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True, timeout=7200)
     if r.returncode:
         raise ValueError(f"{Path(args[0]).name} failed:\n{(r.stderr or r.stdout)[-700:]}")
@@ -149,6 +155,7 @@ def run(args):
 
 
 def run_dir():
+    """Create a timestamped run directory and save the current brief into it."""
     d = RUNS / time.strftime("%Y%m%d-%H%M%S-") / str(time.time_ns())
     d.mkdir(parents=True)
     (d / "brief.json").write_text(json.dumps(state["brief"], indent=2, ensure_ascii=False), encoding="utf-8")
@@ -156,6 +163,7 @@ def run_dir():
 
 
 def run_agents(script="infer_all.py"):
+    """Run the unified pipeline script (inference by default) on the uploaded dataset."""
     if not state["data"]:
         raise ValueError("Upload a posts CSV first (no earlier dataset is saved).")
     d = run_dir()
@@ -173,6 +181,7 @@ def prune_pipeline_data():
 
 
 def run_planner(why_not=None):
+    """Run Budget Planner with the current brief and handoffs; return (stdout, plan)."""
     creators = Path(state["data"]).parent / "creators.csv"
     if not creators.exists():
         raise ValueError("Follower counts are missing. Upload a CSV with a followers column; I will not guess them.")
@@ -191,6 +200,7 @@ def run_planner(why_not=None):
 
 
 def chat(message):
+    """Handle one chat turn: parse intent, update state, rerun needed steps and return a reply."""
     brief = state["brief"] or {}
     ask = llm.json(SYSTEM, json.dumps({"current_brief": brief, "message": message}, ensure_ascii=False), SCHEMA)
     ids = [i for i in ask["creator_ids"] if i in message]
@@ -236,6 +246,7 @@ def chat(message):
 
 
 def handle(path, body):
+    """Dispatch a JSON endpoint request and return the response payload."""
     if path == "/chat":
         return {"reply": chat(body["message"][:2000])}
     if path == "/upload":
@@ -265,16 +276,20 @@ def handle(path, body):
 
 
 class Handler(BaseHTTPRequestHandler):
+    """HTTP request handler for the local assistant UI and API."""
     def send(self, data, kind="application/json", code=200):
+        """Send a response body with the given content type and status code."""
         self.send_response(code)
         self.send_header("Content-Type", kind + "; charset=utf-8")
         self.end_headers()
         self.wfile.write(data)
 
     def local(self):  # blocks other websites from driving this server
+        """Reject requests whose Host header is not localhost."""
         return self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost")
 
     def do_GET(self):
+        """Serve the UI page and current state over GET for localhost."""
         if self.local() and self.path == "/":
             return self.send((HERE / "index.html").read_bytes(), "text/html")
         if self.local() and self.path == "/state":
@@ -282,6 +297,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(b"{}", code=404)
 
     def do_POST(self):
+        """Read and dispatch JSON POST requests with size limits and a run lock."""
         if not self.local() or self.headers.get("Content-Type") != "application/json":
             return self.send(b"{}", code=403)
         try:

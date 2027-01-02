@@ -3,12 +3,14 @@ import math
 
 
 def cost_per_post(followers, rate_card):
+    """Return the rate-card price for a follower count, validating the count."""
     if followers is None or not math.isfinite(followers) or followers < 0:
         raise ValueError(f"Invalid follower count: {followers}")
     return [price for floor, price in rate_card if followers >= floor][-1]
 
 
 def validate_config(c):
+    """Validate planner settings and raise ValueError for impossible values or conflicts."""
     if not (c["budget"] > 0 and math.isfinite(c["budget"])):
         raise ValueError("Budget must be a positive number")
     if c["min_creators"] < 0 or c["max_posts"] < 1 or c["max_large"] < 0:

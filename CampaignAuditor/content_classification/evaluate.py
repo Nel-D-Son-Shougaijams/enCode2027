@@ -13,6 +13,7 @@ from prepare import load_clean
 
 
 def post_metrics(labels, sim, threshold):
+    """Return precision, recall, F1, average precision and predictions at a threshold."""
     pred = sim >= threshold
     pr, rc, f1, _ = precision_recall_fscore_support(labels, pred, average="binary", zero_division=0)
     ap = average_precision_score(labels, sim) if labels.any() else float("nan")
@@ -20,6 +21,7 @@ def post_metrics(labels, sim, threshold):
 
 
 def main():
+    """Evaluate post-level classification and creator ranking against hand labels."""
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=str(CLEAN))
     p.add_argument("--brief", default=str(HERE / "data" / "example_brief.json"))
@@ -36,7 +38,12 @@ def main():
         t.assign(relevant="", avoid="").to_csv(a.labels, index=False, encoding="utf-8-sig")
         log.info("Wrote %s. Fill relevant and avoid with 0 or 1 BEFORE looking at any scores.", a.labels)
         return
-    labels = pd.read_csv(a.labels, dtype={"post_id": str}).dropna(subset=["relevant", "avoid"])
+    header = pd.read_csv(a.labels, nrows=0).columns
+    missing = [c for c in ("post_id", "relevant", "avoid") if c not in header]
+    if missing:
+        raise SystemExit(f"Labels file is missing columns {missing}. Found {list(header)}")
+    labels = pd.read_csv(a.labels, usecols=["post_id", "relevant", "avoid"],
+                         dtype={"post_id": str}).dropna(subset=["relevant", "avoid"])
     if labels.empty:
         raise SystemExit("No filled labels. Manual annotation is required.")
     s = load_settings(a.config)

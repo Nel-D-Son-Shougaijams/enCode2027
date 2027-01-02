@@ -10,6 +10,7 @@ PLANNER_DATA = Path(__file__).resolve().parents[1] / "BudgetPlanner" / "data"
 
 
 def metrics(part, pred, lo, hi):
+    """Compute accuracy, coverage and width metrics for a prediction slice."""
     y = part.y.to_numpy()
     mean_base = np.log((part.mean_recent + 1) / (part.usual + 1)).to_numpy()
     views = to_views(pred, part.usual)
@@ -53,6 +54,7 @@ def plan_test(df, ex, pred, budget, price_per_1k):
 
 
 def main():
+    """Evaluate the saved model on the held-out test period and write the report."""
     p = argparse.ArgumentParser()
     p.add_argument("--data", default="data/clean.csv")
     p.add_argument("--model", default="models/influencer_intel.joblib")
@@ -67,7 +69,7 @@ def main():
     b = joblib.load(a.model)
     if hashlib.sha256(open(a.data, "rb").read()).hexdigest() != b["data_sha256"]:
         raise SystemExit("Data differs from the training file; retrain before evaluating.")
-    df = read_clean(a.data)
+    df = read_clean(a.data, include_followers=True)
     start = pd.Timestamp(b["cutoffs"][2])
     ex = build_examples(df, b["metric"])
     ex = ex[ex.date >= start].reset_index(drop=True)
@@ -105,6 +107,7 @@ def main():
         raise SystemExit(f"Variant {a.variant} was not trained.")
 
     def predict(frame):
+        """Predict and attach conformal bounds for a feature slice."""
         pred = v["model"].predict(frame[v["features"]])
         return (pred, *interval(v, pred, frame.n_history))
 
@@ -144,7 +147,12 @@ def main():
               f"- Overall coverage: {m['80% coverage']:.1%} (target about 80%; an average, not a per-post promise)",
               "", "## Language-model baseline", ""]
     if a.llm_predictions:
-        llm = pd.read_csv(a.llm_predictions, dtype={"post_id": str}).dropna()
+        header = pd.read_csv(a.llm_predictions, nrows=0).columns
+        missing = [c for c in ("post_id", "predicted_value") if c not in header]
+        if missing:
+            raise SystemExit(f"LLM predictions file is missing columns {missing}. Found {list(header)}")
+        llm = pd.read_csv(a.llm_predictions, usecols=["post_id", "predicted_value"],
+                          dtype={"post_id": str}).dropna()
         j = ex.merge(llm, on="post_id")
         j = j[j.predicted_value >= 0]
         if len(j):

@@ -39,6 +39,7 @@ def find_conflict(r, intel_row, trend, use):
 
 
 def build_candidates(data, cfg, brief=None, as_of=None):
+    """Turn creator and agent tables into candidate rows with eligibility and value."""
     use = cfg["use"]
     table = lambda name: ({} if data.get(name) is None else
                           data[name].set_index("user_id").to_dict("index"))
@@ -48,7 +49,7 @@ def build_candidates(data, cfg, brief=None, as_of=None):
     rows = []
     for c in data["creators"].to_dict("records"):
         uid = c["user_id"]
-        r = {"user_id": uid, "username": c.get("username", ""), "followers": c["followers"], "reasons": []}
+        r = {"user_id": uid, "followers": c["followers"], "reasons": []}
         no = r["reasons"].append
         rows.append(r)
         if uid in cfg["exclude_creators"]:

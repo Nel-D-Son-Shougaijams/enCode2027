@@ -8,7 +8,7 @@ Run the commands below from this folder (`trend/`).
 ## Pipeline
 
 ```text
-python prepare.py ../Data/testData1.csv
+python prepare.py posts.csv
 python topics.py
 python train.py data/weekly_topics.csv
 python infer.py --posts data/clean.csv
@@ -36,12 +36,22 @@ A CSV with:
 
 - required: a date/timestamp column and a text or caption column. `date`, `created_at`, `caption`,
   `text`, `content` and common aliases are recognised.
-- optional: `post_id`, `platform`, `user_id`. `user_id` is needed for the planner's
-  `post_topics.csv` handoff.
+- optional: `post_id`, `user_id`. `user_id` is needed for the planner's `post_topics.csv` handoff.
+- all other columns (including `username`/`creator_name` and `platform`) are ignored and dropped
+  before training or inference.
 
 There is no minimum row or week count. Small datasets fall back to a single topic and a simple
 forecasting rule when there are not enough posts or full weeks for the normal split and sliding
 windows. Inference needs at least as many full weeks as the saved model's history window.
+
+## Code map
+
+| File | Responsibility |
+|---|---|
+| `prepare.py` | Header/alias detection, date parsing, text cleaning and rejected-row reporting. |
+| `topics.py` | Parallel caption embedding, BERTopic fit/transform, weekly topic counts, plot and `post_topics.csv` handoff. |
+| `train.py` | Sliding-window candidate evaluation, final test report, forecaster bundle and validation CSV. |
+| `infer.py` | Labels new posts with the saved BERTopic model or reuses the weekly table, forecasts 4 weeks and writes planner handoffs. |
 
 ## Outputs
 

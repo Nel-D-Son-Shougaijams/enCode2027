@@ -48,7 +48,8 @@ The CSV is passed by path to every pipeline, so it must satisfy their needed col
 
 - `post_id, user_id, date, caption, views` — `caption` and `views` are required for the full
   pipeline; `post_id`/`user_id` are needed for creator-level outputs and joins.
-- Optional: `username` (or `creator_name`), `followers, likes, comments, shares, platform`.
+- Optional: `followers, likes, comments, shares`. All other columns (including `username`,
+  `creator_name` and `platform`) are ignored and removed before training or inference.
 - `followers` is needed by Budget Planner to price creators. If it is missing or has no valid
   values, the assistant reports that follower counts are missing rather than guessing prices.
 - Without a `caption` column, Influencer Intel can still run alone, but Trend Scout and Campaign
@@ -91,21 +92,40 @@ old dataset's topics are not silently reused.
 
 ## Very large CSV files
 
-`train_all.py` reads its whole input into memory and writes several cleaned copies, so it is not
-meant for a 70 GB file directly. For a very large CSV, use the chunked wrapper:
+`pipeline/train_all.py` is the simple sequential path and assumes the input and cleaned copies fit
+comfortably in memory. For a large CSV, run the root-level chunked helpers:
 
 ```text
-python pipeline/chunked_train.py --input big_posts.csv --brief path/to/brief.json
+python train_large.py big_posts.csv
+python train_all.py big_posts.csv --jobs 2 --temp D:/scratch
 ```
 
-It streams the input into temporary **5–10 GB** chunks (`--chunk-gb`, default 8), keeps all rows for
-a deterministic sample of creators from every chunk (preserving complete creator histories and the
-full date range), deletes each chunk immediately, then trains once with `train_all.py` on the
-accumulated sample (`--sample-gb`, default 0.5) and deletes the sample and run intermediates.
-The input must have a `user_id` column. Because the models are batch-trained, training once on the
-combined sample avoids the later chunks overwriting models trained on earlier chunks. Use
-`--work-dir` to put temporary chunks on another drive and `--keep-work` to keep the sample for
-debugging. The script requires at least about the chunk size plus sample size in free disk space.
+- `train_large.py` reads the CSV (or a folder of CSVs) once in bounded chunks, keeps a
+  hash-based sample of creators with their histories (`--creator-rows`) and a sample of captioned
+  posts (`--topic-rows`), and hides creator IDs and `@handles` before training. It scales limits to
+  available RAM and retries a pipeline with half-size samples when it exceeds `--max-ram-gb`.
+  Trend Scout uses weekly totals from all rows for scaling topic shares. Work data and `summary.json`
+  are written under `outputs/training/`.
+- `train_all.py` (root) uses the same chunked reader to build the samples once, then trains Trend
+  Scout, Influencer Intel and anomaly detection concurrently. Per-pipeline logs go to
+  `outputs/logs/`, reports to `outputs/evaluation/`, and temporary work to a folder under `--temp`
+  (or the system temp directory). Use `--cpu` to avoid GPU embeddings.
+- Both accept `--map source=target` for renamed columns and discard every other column before
+  training. The input needs `post_id, user_id, date, caption, views`; `likes, comments, shares` are
+  optional.
+
+## Code map
+
+| File | Responsibility |
+|---|---|
+| `clean_data.py` | Validates input/brief paths, runs each pipeline's cleaner, copies the brief and reports output locations. |
+| `train_all.py` | Runs cleaning, Trend topics+forecaster training, Influencer Intel training and anomaly training sequentially. |
+| `infer_all.py` | Runs cleaning and inference, then publishes the canonical planner handoffs under `BudgetPlanner/data/`. |
+| `cleanup.py` | Lists or deletes generated intermediates while preserving models, reports, examples, plans and handoffs. |
+
+Root helpers used with very large files live beside this folder: `train_large.py` and `train_all.py`
+(see [Very large CSV files](#very-large-csv-files)); `main.py` starts the assistant and
+`data_stats.py` summarises creator history from a CSV.
 
 ## Storage and cleanup
 

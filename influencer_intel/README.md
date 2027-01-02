@@ -26,8 +26,8 @@ Options:
   start dates.
 - `infer.py --plans plans.csv --as-of 2025-07-01` where `plans.csv` has
   `user_id,caption[,date]`.
-- `--hide-names` replaces names with stable pseudonyms in inference output. Do not use it for files
-  consumed by Budget Planner; planner joins on the original IDs.
+- `--hide-names` replaces creator IDs with stable pseudonyms in inference output. Do not use it for
+  files consumed by Budget Planner; planner joins on the original IDs.
 
 LLM baseline: `python evaluate.py --export-llm 100` writes anonymous prompts to
 `../BudgetPlanner/data/llm_prompts.jsonl`. Send them to a model, save `post_id,predicted_value` as a
@@ -39,12 +39,12 @@ Unified commands: `python pipeline/train_all.py` runs this training step and
 ## Input
 
 Required: `post_id, user_id, date, views`.
-Optional: `username, caption, likes, comments, shares, followers`.
+Optional: `caption, likes, comments, shares, followers`.
 
-`creator_name` is accepted as an alias for `username` when `username` is absent. Counts such as
-`1,200`, `12K` and `3.4M` are parsed for engagement columns; invalid values stay blank rather than
-being guessed. `followers` is not a model feature and is only used to price creators elsewhere in
-the project.
+Any other columns (including `username` and `creator_name`) are ignored and dropped before training
+or inference. Counts such as `1,200`, `12K` and `3.4M` are parsed for engagement columns; invalid
+values stay blank rather than being guessed. `followers` is not a model feature and is only read by
+`evaluate.py` for its pricing simulation; training and inference do not load it.
 
 ## Design
 
@@ -68,6 +68,17 @@ the project.
 - `../BudgetPlanner/data/intel.csv` — planner handoff with `user_id, predicted_performance,
   lower_estimate, upper_estimate, ...`.
 - `../BudgetPlanner/data/llm_prompts.jsonl` — only when `evaluate.py --export-llm` is used.
+
+## Code map
+
+| File | Responsibility |
+|---|---|
+| `common.py` | Column-filtered loading, date/count parsing, history and caption features, splits and conformal helpers. |
+| `prepare.py` | Cleans raw posts to allowed columns, parses metrics/dates and writes the data report. |
+| `train.py` | Chronological split, candidate selection on validation, conformal calibration and model bundle/report. |
+| `infer.py` | Predicts each creator's next post from history (with optional planned caption/date) and writes the planner handoff. |
+| `evaluate.py` | One-time held-out test metrics, LLM-baseline comparison, simulated plan test and report. |
+| `tests/test_pipeline.py` | Leakage, conformal-rank and end-to-end synthetic tests. |
 
 ## Limits
 

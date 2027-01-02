@@ -3,8 +3,11 @@ import argparse
 import pandas as pd
 from common import ENGAGEMENT, MIN_HISTORY, WINDOW, log, parse_count, parse_dates
 
+OUTPUT_COLUMNS = ["post_id", "user_id", "date", "views", "likes", "comments", "shares", "caption", "followers"]
+
 
 def main():
+    """Clean raw post CSV to allowed columns and write clean data plus report."""
     p = argparse.ArgumentParser()
     p.add_argument("--input", required=True)
     p.add_argument("--output", default="data/clean.csv")
@@ -14,17 +17,20 @@ def main():
     p.add_argument("--dayfirst", action="store_true", help="dates are DD/MM/YYYY")
     a = p.parse_args()
 
-    df = pd.read_csv(a.input, dtype=str)
-    df.columns = [c.strip().lower() for c in df.columns]
-    df = df.rename(columns=dict(m.lower().split("=", 1) for m in a.map))
-    if "username" not in df and "creator_name" in df:
-        df["username"] = df["creator_name"]
-    missing = [c for c in ["post_id", "user_id", "date", a.metric] if c not in df]
+    raw_columns = list(pd.read_csv(a.input, nrows=0).columns)
+    mapping = dict(m.lower().split("=", 1) for m in a.map)
+    renamed = {c: mapping.get(c.strip().lower(), c.strip().lower()) for c in raw_columns}
+    targets = set(renamed.values())
+    missing = [c for c in ["post_id", "user_id", "date", a.metric] if c not in targets]
     if missing:
-        raise SystemExit(f"Missing required columns {missing}. Found {list(df.columns)}. Use --map.")
+        raise SystemExit(f"Missing required columns {missing}. Found {raw_columns}. Use --map.")
+    keep = [c for c in raw_columns if renamed[c] in OUTPUT_COLUMNS]
+    df = pd.read_csv(a.input, usecols=keep, dtype=str)
+    df.columns = [renamed[c] for c in df.columns]
     steps, notes, n0 = [], [], len(df)
 
     def drop(mask, why):
+        """Drop masked rows and record why and how many were removed."""
         nonlocal df
         steps.append((why, int(mask.sum())))
         df = df[~mask]
@@ -53,6 +59,8 @@ def main():
     notes.append(f"zero `{a.metric}` rows kept: {int((df[a.metric] == 0).sum())}")
     if a.metric == "views" and "likes" in df:
         notes.append(f"rows with likes > views (kept, worth checking): {int((df.likes > df.views).sum())}")
+    df = df[[c for c in OUTPUT_COLUMNS if c in df.columns]]
+    notes.append("kept only required fields: " + ", ".join(df.columns))
     df = df.sort_values(["user_id", "date", "post_id"])
     counts = df.groupby("user_id").size()
     if df.empty:

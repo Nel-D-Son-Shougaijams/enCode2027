@@ -12,6 +12,7 @@ TOPICS = ["skincare sunscreen serum glow moisturiser routine face",
 
 
 def synthetic(n=150):
+    """Generate synthetic creator histories with plausible metrics and usernames for stripping checks."""
     rng = np.random.default_rng(3)
     rows = []
     for c in range(n):
@@ -31,16 +32,20 @@ with tempfile.TemporaryDirectory() as d:
     synthetic().to_csv(d / "posts.csv", index=False)
 
     def run(script, *args):
+        """Run a pipeline script and fail the test if it exits non-zero."""
         r = subprocess.run([sys.executable, str(PKG / script), *map(str, args)], capture_output=True, text=True)
         assert r.returncode == 0, r.stderr[-2500:]
 
     run("prepare.py", "--input", d / "posts.csv", "--output", d / "c.csv", "--report", d / "data.md")
+    clean = pd.read_csv(d / "c.csv")
+    assert "username" not in clean.columns and "name" not in clean.columns
     run("train.py", "--data", d / "c.csv", "--model", d / "m.joblib", "--report", d / "model.md",
         "--embedder", "hashing")
     run("infer.py", "--data", d / "c.csv", "--model", d / "m.joblib", "--output", d / "out.csv")
     run("evaluate.py", "--data", d / "c.csv", "--model", d / "m.joblib", "--report", d / "eval.md")
     out = pd.read_csv(d / "out.csv")
     assert len(out) == 150 and out.user_id.nunique() == 150  # nobody removed
+    assert "username" not in out.columns
     print(out.overall_assessment.value_counts().to_string())
     print((d / "eval.md").read_text())
     print("PASS")

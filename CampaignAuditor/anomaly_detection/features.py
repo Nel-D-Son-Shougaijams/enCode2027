@@ -15,6 +15,7 @@ class Embedder:
     """Replaceable caption encoder. 'st' = Sentence Transformers, 'hashing' = word overlap only."""
 
     def __init__(self, backend="st", cache=CACHE):
+        """Initialise the caption backend and load any cached embeddings."""
         self.backend, self.cache_path, self.cache = backend, cache, {}
         if backend == "st":
             from sentence_transformers import SentenceTransformer  # optional dependency
@@ -26,6 +27,7 @@ class Embedder:
             self.model = HashingVectorizer(n_features=2**13, stop_words="english", norm="l2")
 
     def __call__(self, texts):
+        """Encode captions and return unit-normalised vectors, reusing cached values."""
         if self.backend != "st":
             return self.model.transform(texts).toarray()
         keys = [hashlib.sha256((EMBEDDER + t).encode()).hexdigest() for t in texts]
@@ -36,12 +38,14 @@ class Embedder:
         return np.array([self.cache[k] for k in keys])
 
     def save(self):
+        """Persist the cached caption embeddings to disk."""
         if self.backend == "st" and self.cache:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(self.cache_path, **self.cache)
 
 
 def make_embedder(backend):
+    """Create a caption embedder, falling back to word-overlap hashing when auto fails."""
     if backend == "auto":
         try:
             return Embedder("st")
@@ -119,12 +123,14 @@ def history_check(g):
 
 # ---------- detector 3: content consistency ----------
 def _sim(a, b):
+    """Return cosine similarity between the mean vectors of two embedding sets."""
     u, v = a.mean(0), b.mean(0)
     n = np.linalg.norm(u) * np.linalg.norm(v)
     return float(u @ v / n) if n > 0 else 0.0
 
 
 def _terms(captions, k=5):
+    """Return the most frequent non-stopword terms in captions."""
     words = Counter(w for c in captions for w in set(re.findall(r"#?\w{3,}", c.lower()))
                     if w not in ENGLISH_STOP_WORDS)
     return ", ".join(w for w, _ in words.most_common(k))
@@ -163,12 +169,14 @@ def content_check(g, embed):
 
 
 def check_creator(g, embed):
+    """Run the spike, history and content detectors for one sorted creator history."""
     g = g.sort_values(["date", "post_id"]).reset_index(drop=True)
     return {"spike": spike_check(g), "history": history_check(g), "content": content_check(g, embed)}
 
 
 # ---------- creator-level features for Isolation Forest ----------
 def creator_features(g):
+    """Build creator-level time and engagement features for the Isolation Forest."""
     g = g.sort_values(["date", "post_id"])
     f = {"n_posts": len(g)}
     gaps = g["date"].diff().dt.total_seconds().dropna() / 86400

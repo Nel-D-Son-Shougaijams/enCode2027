@@ -8,6 +8,7 @@ KINDS = {"spike": 3, "history": 3, "content": 4}
 
 
 def multiply(g, rng, factor=5):
+    """Multiply every metric in a random 14-day window with at least two posts."""
     g = g.sort_values("date").reset_index(drop=True)
     d = g.date
     spans = [(d >= s) & (d <= s + pd.Timedelta(days=SPIKE_DAYS)) for s in d]
@@ -22,6 +23,7 @@ def multiply(g, rng, factor=5):
 
 
 def delete_third(g, rng):
+    """Delete a random contiguous block covering about one third of a creator's posts."""
     g = g.sort_values("date").reset_index(drop=True)
     if len(g) < 2:
         return None

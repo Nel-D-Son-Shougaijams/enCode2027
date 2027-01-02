@@ -38,6 +38,7 @@ def candidates():
     return out
 
 def fit(name, Y, end, w):
+    """Fit the named forecaster candidates on history up to end and return a model bundle."""
     models = candidates()[name]
     if models:
         X, T = windows(Y, end, w)
@@ -65,10 +66,12 @@ def score(name, Y, origins, w):
     return miss / max(total, 1)
 
 def load_table(path):
+    """Read a weekly topic table indexed by week_start, dropping unassigned posts."""
     t = pd.read_csv(path, index_col="week_start", parse_dates=True)
     return t.drop(columns="unassigned", errors="ignore")
 
 def main():
+    """Run walk-forward validation, report final test scores, and save the trained forecaster."""
     p = argparse.ArgumentParser()
     p.add_argument("data")
     a = p.parse_args()

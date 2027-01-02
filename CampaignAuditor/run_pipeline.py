@@ -33,13 +33,16 @@ class SharedEmbedder:
     """Lets the content classifier use the anomaly detector's model and caption cache."""
 
     def __init__(self, embed):
+        """Wrap an existing embedder object."""
         self.embed = embed
 
     def encode(self, texts):
+        """Expose the anomaly embedder through the content classifier's encode interface."""
         return self.embed(list(texts))
 
 
 def main():
+    """Clean input, run anomaly and content checks, merge results and write separated creator tables."""
     p = argparse.ArgumentParser()
     p.add_argument("--input", required=True)
     p.add_argument("--brief", required=True)
@@ -62,16 +65,12 @@ def main():
     if subprocess.call(cmd):
         raise SystemExit("Cleaning failed.")
 
-    a_config, a_features, a_infer = load("anomaly_detection", "config", "features", "infer")
+    a_config, a_features, a_prepare, a_infer = load("anomaly_detection", "config", "features", "prepare", "infer")
     c_config, c_prepare, c_classifier = load("content_classification", "config", "prepare", "classifier")
 
-    df = pd.read_csv(clean, dtype={"post_id": str, "user_id": str, "username": str, "caption": str})
-    df["date"] = pd.to_datetime(df.date, utc=True, format="ISO8601")
+    df = a_prepare.load_clean(clean)
     if "caption" not in df:
         raise SystemExit("A caption column is needed for content classification.")
-    df["username"] = df["username"].fillna("") if "username" in df else ""
-    if "caption_original" not in df:
-        df["caption_original"] = df.caption
     df["caption"] = df.caption.fillna("").map(c_prepare.clean_text)  # both halves read identical text
     df["caption_clean"] = df.caption
     df.to_csv(clean, index=False, date_format="%Y-%m-%dT%H:%M:%S.%f%z")
@@ -93,7 +92,7 @@ def main():
         else:
             checks = a_infer.score(df, bundle, embed)
     else:
-        print("\nNo trained anomaly model, so creators are marked 'not checked'. To train (50+ creators):\n"
+        print("\nNo trained anomaly model, so creators are marked 'not checked'. To train:\n"
               f'  python anomaly_detection/train.py --data "{clean}"\n')
 
     # 3. content classification for EVERY creator, once
@@ -112,18 +111,18 @@ def main():
     else:
         checks = checks.rename(columns={"content_consistency_score": "caption_shift_score",
                                         "evidence": "anomaly_evidence", "overall_assessment": "anomaly_assessment"})
-        table = fit.merge(checks.drop(columns=["username", "n_posts", "rank_score"]), on="user_id",
+        table = fit.merge(checks.drop(columns=["n_posts", "rank_score"]), on="user_id",
                           validate="one_to_one")
         status = table.anomaly_assessment.map({"Normal": "not flagged", "Needs review": "suspicious",
                                                "Highly suspicious": "suspicious"}).fillna("not checked")
         table["status"] = status
-    first = ["user_id", "username", "status", "content_fit_score", "avoid_topic_risk_score",
+    first = ["user_id", "status", "content_fit_score", "avoid_topic_risk_score",
              "content_consistency_score", "campaign_assessment"]
     table = table[first + [c for c in table.columns if c not in first]]
     if a.hide_names:
         alias = table.user_id.map(lambda u: "creator_" + hashlib.sha256(u.encode()).hexdigest()[:8])
-        table["user_id"] = table["username"] = alias
-        print(f"Note: quoted captions may still identify creators, and {clean} has real names.")
+        table["user_id"] = alias
+        print(f"Note: quoted captions may still identify creators, and {clean} has the original user IDs.")
     for col in table.columns:
         table[col] = table[col].map(lambda v: json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v)
     suspicious = table[table.status == "suspicious"]

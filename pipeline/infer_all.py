@@ -18,10 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(command, cwd):
+    """Run a Python script in cwd and raise on failure."""
     subprocess.run([sys.executable, *map(str, command)], cwd=cwd, check=True)
 
 
 def copy_or_remove(source, target):
+    """Copy a handoff file if it exists, otherwise remove any stale target."""
     if source.exists():
         shutil.copy2(source, target)
     elif target.exists():
@@ -29,6 +31,7 @@ def copy_or_remove(source, target):
 
 
 def main():
+    """Clean inputs, run all inference steps and update canonical planner handoffs."""
     parser = argparse.ArgumentParser(description="Clean data and run all inference pipelines.")
     parser.add_argument("--input", required=True, type=Path, help="raw posts CSV")
     parser.add_argument("--brief", required=True, type=Path, help="campaign brief JSON")

@@ -17,6 +17,7 @@ def read_topics(items):
 
 
 def parse_brief(brief):
+    """Extract desired topics, query texts and avoided topics from a campaign brief."""
     desired = read_topics(brief.get("desired_topics"))
     queries = desired + read_topics(brief.get("desired_keywords"))
     description = (brief.get("campaign_description") or "").strip()
@@ -49,11 +50,13 @@ def post_similarities(df, brief, embedder):
 
 
 def recency_weights(dates, as_of, half_life, floor):
+    """Return exponential recency weights with a minimum floor."""
     age = np.maximum((as_of - dates).dt.total_seconds().to_numpy() / 86400, 0)
     return np.maximum(0.5 ** (age / half_life), floor)
 
 
 def score_creator(g, desired, s, as_of):
+    """Compute fit, consistency, avoid risk and evidence for one creator's captioned posts."""
     g = g.sort_values(["date", "post_id"])
     w = recency_weights(g.date, as_of, s["half_life_days"], s["min_weight"])
     sim = g.fit_sim.to_numpy()
@@ -114,6 +117,7 @@ def score_creator(g, desired, s, as_of):
 
 
 def classify(df, brief, embedder, settings, as_of=None):
+    """Score every creator in a cleaned frame against the brief, including empty-caption cases."""
     as_of = pd.to_datetime(as_of, utc=True) if as_of else df.date.max()
     df = df[df.date <= as_of]
     posts, desired = post_similarities(df, brief, embedder)
@@ -125,7 +129,7 @@ def classify(df, brief, embedder, settings, as_of=None):
     groups = dict(tuple(posts.groupby("user_id"))) if len(posts) else {}
     results = []
     for uid, all_posts in df.groupby("user_id"):
-        base = {"user_id": uid, "username": all_posts.username.iloc[-1], "total_posts": len(all_posts),
+        base = {"user_id": uid, "total_posts": len(all_posts),
                 "captioned_posts": len(groups.get(uid, []))}
         if uid in groups:
             base.update(score_creator(groups[uid], desired, settings, as_of))

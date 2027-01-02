@@ -14,6 +14,11 @@ Required fields:
 post_id, user_id, date, caption, views
 ```
 
+`user_id` is the only creator identifier used by training and inference. `username` / display-name
+fields are never model features or output columns; each pipeline drops unneeded columns before
+training or inference. Historical rename notes below may mention a renamed `username` column, but
+the current scripts ignore and remove it.
+
 ## Current inventory (verified)
 
 | File | Rows | Cols | Size (bytes) |

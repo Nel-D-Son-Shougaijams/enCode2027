@@ -25,17 +25,19 @@ ROOT = Path(__file__).resolve().parent
 TREND, INTEL = ROOT / "trend", ROOT / "influencer_intel"
 AUDIT = ROOT / "CampaignAuditor" / "anomaly_detection"
 WORK = ROOT / "outputs" / "training"
-COLS = ["post_id", "user_id", "username", "date", "caption", "views", "likes", "comments", "shares"]
+COLS = ["post_id", "user_id", "date", "caption", "views", "likes", "comments", "shares"]
 NEEDED = ["post_id", "user_id", "date", "caption", "views"]
 PER_CREATOR = 500      # newest posts kept per creator
 GB = 1024 ** 3
 
 
 class OutOfRoom(RuntimeError):
+    """Raised when a training subprocess exceeds the memory budget."""
     pass
 
 
 def parse_dates(s):
+    """Parse ISO, DD/MM/YYYY and 10-digit Unix date strings to UTC timestamps."""
     s = s.fillna("").astype(str).str.strip()
     out = pd.to_datetime(s.where(s.str.match(r"^\d{4}-")), format="ISO8601", utc=True, errors="coerce")
     for fmt in ("%d/%m/%Y %H:%M", "%d/%m/%Y"):
@@ -70,24 +72,26 @@ def chunks(files, mapping, size):
 
 
 def anonymise(df):
-    """Replace IDs and names before any model sees them. Same IDs as assistant/app.py uses."""
+    """Replace IDs and handles before any model sees them. Same IDs as assistant/app.py uses.
+
+    Only the required post columns are kept, so identity/extra columns such as username can never
+    reach a training or inference step even if this helper is called directly.
+    """
+    df = df[[c for c in COLS if c in df.columns]].copy()
     alias = df.user_id.map(lambda u: "c_" + hashlib.sha256(u.encode()).hexdigest()[:8])
-    names = df["username"] if "username" in df else [None] * len(df)
-    captions = []
-    for text, name, new in zip(df.caption, names, alias):
-        if isinstance(name, str) and len(name) > 2:
-            text = re.sub(re.escape(name), new, text, flags=re.I)
-        captions.append(re.sub(r"@[\w.]+", "@user", text))
-    return df.assign(user_id=alias, username=alias, caption=captions)
+    captions = [re.sub(r"@[\w.]+", "@user", text) for text in df.caption]
+    return df.assign(user_id=alias, caption=captions)
 
 
 class Sample:
     """Uniform sample by hash. by='user_id' keeps whole creators; by='post_id' keeps single posts."""
 
     def __init__(self, by, cap):
+        """Initialise an empty hash sample with its sampling rate and capacity."""
         self.by, self.cap, self.limit, self.parts, self.n = by, cap, 1.01, [], 0
 
     def add(self, df):
+        """Add rows whose hash falls below the current sampling threshold, shrinking when over capacity."""
         h = pd.util.hash_pandas_object(df[self.by], index=False) / 2 ** 64
         keep = df[h < self.limit].assign(_h=h[h < self.limit])
         self.parts.append(keep)
@@ -96,6 +100,7 @@ class Sample:
             self.shrink()
 
     def shrink(self):
+        """Deduplicate, cap per-creator rows and lower the hash threshold to fit capacity."""
         df = pd.concat(self.parts, ignore_index=True).drop_duplicates("post_id")
         if self.by == "user_id":
             df = df.sort_values("date").groupby("user_id").tail(PER_CREATOR)
@@ -106,6 +111,7 @@ class Sample:
         self.parts, self.n = [df], len(df)
 
     def save(self, path):
+        """Write the anonymised sample to disk and return it."""
         self.shrink()
         out = anonymise(self.parts[0].drop(columns="_h"))
         out.to_csv(path, index=False)
@@ -113,6 +119,7 @@ class Sample:
 
 
 def read_all(a, files):
+    """Stream all input files once, collect weekly totals and save creator/topic samples."""
     creators = Sample("user_id", a.creator_rows)
     posts = Sample("post_id", a.topic_rows)
     weeks, total = Counter(), 0
@@ -169,6 +176,7 @@ def run(folder, script, *args, limit):
 
 
 def train_trend(a, weeks, limit):
+    """Train Trend Scout on the post sample, scale counts using all-post totals, then train the forecaster."""
     sample = WORK / "topic_sample.csv"
     run(TREND, "prepare.py", sample, limit=limit)
     run(TREND, "topics.py", "--workers", 1, limit=limit)
@@ -184,6 +192,7 @@ def train_trend(a, weeks, limit):
 
 
 def train_intel(limit):
+    """Prepare and train Influencer Intel on the anonymised creator sample."""
     clean = WORK / "intel_clean.csv"
     model = INTEL / "models" / "influencer_intel.joblib"
     model.parent.mkdir(parents=True, exist_ok=True)
@@ -194,6 +203,7 @@ def train_intel(limit):
 
 
 def train_auditor(limit):
+    """Prepare and train Campaign Auditor anomaly model on the anonymised creator sample."""
     clean = WORK / "auditor_clean.csv"
     model = AUDIT / "models" / "auditor.joblib"
     model.parent.mkdir(parents=True, exist_ok=True)
@@ -204,6 +214,7 @@ def train_auditor(limit):
 
 
 def main():
+    """Parse arguments, sample the data and train each requested pipeline with retries on memory pressure."""
     ram = psutil.virtual_memory()
     scale = ram.total / (8 * GB)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

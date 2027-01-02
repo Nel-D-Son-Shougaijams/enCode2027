@@ -10,13 +10,14 @@ PLANNER_DATA = Path(__file__).resolve().parents[1] / "BudgetPlanner" / "data"
 
 
 def main():
+    """Predict each creator's next post from history and write the planner handoff."""
     p = argparse.ArgumentParser()
     p.add_argument("--history", required=True, help="cleaned CSV (run prepare.py first)")
     p.add_argument("--model", default="models/influencer_intel.joblib")
     p.add_argument("--output", default=str(PLANNER_DATA / "intel.csv"))
     p.add_argument("--as-of", help="planned publish time; default is one day after the newest post in the file")
     p.add_argument("--plans", help="optional CSV: user_id,caption[,date]")
-    p.add_argument("--hide-names", action="store_true", help="pseudonyms for anything you submit")
+    p.add_argument("--hide-names", action="store_true", help="pseudonymise creator IDs in the output")
     a = p.parse_args()
 
     b = joblib.load(a.model)  # only load model files you made yourself
@@ -25,7 +26,11 @@ def main():
     default = pd.to_datetime(a.as_of, utc=True) if a.as_of else df.date.max() + pd.Timedelta(days=1)
     plans = {}
     if a.plans:
-        for r in pd.read_csv(a.plans, dtype={"user_id": str}).to_dict("records"):
+        header = pd.read_csv(a.plans, nrows=0).columns
+        if "user_id" not in header:
+            raise SystemExit(f"Plans file is missing user_id. Found {list(header)}")
+        use = [c for c in ("user_id", "caption", "date") if c in header]
+        for r in pd.read_csv(a.plans, usecols=use, dtype={"user_id": str}).to_dict("records"):
             plans[r["user_id"]] = r
 
     out = []
@@ -34,13 +39,11 @@ def main():
         when = pd.Timestamp(plan["date"]) if pd.notna(plan.get("date")) else default
         when = when.tz_localize("UTC") if when.tzinfo is None else when
         h = g[g.date < when].tail(WINDOW)
-        name = h.username.iloc[-1] if "username" in h and len(h) else ""
         if a.hide_names:
-            name = "creator_" + hashlib.sha256(uid.encode()).hexdigest()[:8]
-            uid_out = name
+            uid_out = "creator_" + hashlib.sha256(uid.encode()).hexdigest()[:8]
         else:
             uid_out = uid
-        row = {"user_id": uid_out, "username": name, "metric": metric, "history_posts": len(h)}
+        row = {"user_id": uid_out, "metric": metric, "history_posts": len(h)}
         if len(h) < MIN_HISTORY:
             row["status"] = f"insufficient history (need {MIN_HISTORY})"
             out.append(row)
@@ -61,7 +64,7 @@ def main():
                    lower_estimate=views(lo), upper_estimate=views(hi), status="ok")
         out.append(row)
 
-    cols = ["user_id", "username", "usual_performance", "predicted_relative_performance",
+    cols = ["user_id", "usual_performance", "predicted_relative_performance",
             "predicted_performance", "lower_bound", "upper_bound", "lower_estimate", "upper_estimate",
             "metric", "history_posts", "status"]
     Path(a.output).parent.mkdir(parents=True, exist_ok=True)

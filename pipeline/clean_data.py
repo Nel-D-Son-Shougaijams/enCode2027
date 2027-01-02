@@ -14,10 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(command, cwd):
+    """Run a Python script in cwd and raise on failure."""
     subprocess.run([sys.executable, *map(str, command)], cwd=cwd, check=True)
 
 
 def main():
+    """Validate inputs, clean data for all pipelines and copy the brief into the output dir."""
     parser = argparse.ArgumentParser(description="Clean one dataset for all pipelines.")
     parser.add_argument("--input", required=True, type=Path, help="raw posts CSV")
     parser.add_argument("--brief", required=True, type=Path, help="campaign brief JSON")

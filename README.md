@@ -24,17 +24,32 @@ models and needs internet access. The chat model needs a local Ollama server (de
 No pipeline depends on the root `Data/` folder: pass the input CSV and brief JSON on the command
 line. Every run's intermediate outputs stay under `--output-dir`, and planner-ready handoffs are
 written once to `BudgetPlanner/data/` (not mirrored into per-run prediction folders). For a very
-large CSV, `python pipeline/chunked_train.py --input big_posts.csv --brief brief.json` splits it into
-temporary 5–10 GB chunks, deletes each chunk after sampling it, and trains once on the accumulated
-creator sample. Remove generated intermediates with `python pipeline/cleanup.py`, adding `--yes` to
-delete; trained models, reports and planner handoffs are kept.
+large CSV, use the root chunked helpers:
+
+```text
+python train_large.py big_posts.csv                  # train sequentially, memory-aware
+python train_all.py big_posts.csv --jobs 2           # train pipelines in parallel with logs
+```
+
+`train_large.py` streams the input in bounded chunks, keeps samples of creator histories and
+captioned posts, anonymises IDs/handles, and writes work data under `outputs/training/`.
+`train_all.py` builds the same samples once and runs Trend Scout, Influencer Intel and anomaly
+training concurrently, writing logs to `outputs/logs/` and reports to `outputs/evaluation/`. Both
+scale limits to available RAM. Remove generated intermediates with `python pipeline/cleanup.py`,
+adding `--yes` to delete; trained models, reports and planner handoffs are kept.
+
+Root helpers: `main.py` starts the assistant server, `data_stats.py` summarises per-creator post
+counts and date ranges without loading a whole CSV, `train_all.py`/`train_large.py` train from large
+files, and `pipeline/` contains the argument-driven clean/train/infer entry points.
 
 ## READMEs
 
 - [Unified pipeline](pipeline/README.md)
 - [Trend Scout](trend/README.md)
 - [Influencer Intel](influencer_intel/README.md)
-- [Campaign Auditor](CampaignAuditor/README.md)
+- [Campaign Auditor](CampaignAuditor/README.md) —
+  [anomaly detection](CampaignAuditor/anomaly_detection/README.md) and
+  [content classification](CampaignAuditor/content_classification/README.md)
 - [Budget Planner](BudgetPlanner/README.md)
 - [Assistant](assistant/README.md)
 

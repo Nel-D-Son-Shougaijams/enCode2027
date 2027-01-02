@@ -32,6 +32,7 @@ fraud probabilities. "Reference" creators are assumed mostly genuine, which has 
 
 
 def split_creators(users):
+    """Deterministically split creators into train/development/test with small-data fallbacks."""
     order = sorted(users, key=lambda u: hashlib.sha256(f"{SEED}:{u}".encode()).hexdigest())
     n = len(order)
     if n == 0:
@@ -51,6 +52,7 @@ def split_creators(users):
 
 
 def main():
+    """Fit candidate Isolation Forests, choose on development AUC, and save model plus report."""
     p = argparse.ArgumentParser()
     p.add_argument("--data", default=str(CLEAN))
     p.add_argument("--model", default=str(MODEL))

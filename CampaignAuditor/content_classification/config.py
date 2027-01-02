@@ -26,6 +26,7 @@ log = logging.getLogger("content")
 
 
 def load_settings(path=None):
+    """Load DEFAULTS merged with an optional JSON settings file, rejecting unknown keys."""
     s = dict(DEFAULTS)
     if path:
         extra = json.loads(Path(path).read_text(encoding="utf-8"))
