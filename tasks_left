@@ -11,9 +11,9 @@ train the model
 
 Test the model the 4 tests:
 
-Test on later posts. Train on older posts and test on newer ones, using only
+(Test on later posts. Train on older posts and test on newer ones, using only
 what was known before each post went live. Say so if a field, such as follower
-count, was recorded later.
+count, was recorded later.) - done by holdout.py
 
 'Compare with two simple baselines: the creator’s own recent average, and a
 language model asked to guess from the same information.
