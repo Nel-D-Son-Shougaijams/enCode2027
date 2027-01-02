@@ -37,7 +37,8 @@ captioned posts, anonymises IDs/handles, and writes work data under `outputs/tra
 training concurrently, writing logs to `outputs/logs/` and reports to `outputs/evaluation/`. Both
 scale limits to available RAM. Remove generated intermediates with `python pipeline/cleanup.py`,
 adding `--yes` to delete; trained models, reports and planner handoffs are kept.
-
+`holdout_test.py` recreates the training, It takes in a dataset and splits it into two sections by 80-20. The 80% section is used for training and 20% is used to compare the model's predition. To recreate the original reports, First recreate the dataset as told in the `DATABASE_README.md` file and then pass it to the script, it will recreate the reports. 
+`data_stats` gives information about the database like: date range, no. of creators, etc.
 Root helpers: `main.py` starts the assistant server, `data_stats.py` summarises per-creator post
 counts and date ranges without loading a whole CSV, `train_all.py`/`train_large.py` train from large
 files, and `pipeline/` contains the argument-driven clean/train/infer entry points.

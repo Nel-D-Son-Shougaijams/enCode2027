@@ -4,8 +4,10 @@ This file documents how each dataset used in the training of the AI agents was d
 original file, including header renames, added fields, dropped fields, formulas,
 row counts, and known caveats.
 
-To recreate the training, datasets must be changed in the same way as shown here and then joined. The joined dataset must the  passed onto the train_all.py 
+## test recreation
+# To recreate the training, datasets must be changed in the same way as shown here and then joined. The joined dataset must the  passed onto the train_all.py 
 the dataset then could be passed to holdout_test.py to test models by training on 80% data and using the 20% for comparing inference. This script does the following:
+
 It splits by date, with the oldest 80% of posts for training and the newest 20% for testing.
 It trains a fresh Influencer Intel model on the 80% only.
 It predicts the 20%, using only each creator's earlier posts.
